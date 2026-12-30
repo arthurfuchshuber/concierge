@@ -18,10 +18,10 @@ export const Route = createFileRoute("/api/public/v1/capabilities")({
           version: "v1",
           key: { properties: caller.propertyIds === null ? "all" : "selected", property_count: propertyIds.length },
           permissions: API_SCOPES.map((s) => ({ permission: s, title: API_SCOPE_LABELS[s].title, description: API_SCOPE_LABELS[s].hint, granted: caller.scopes.includes(s) })),
-          resources: resourcesFor(caller.scopes),
+          resources: resourcesFor(caller.scopes, caller.personalScopes),
           actions: {
             how: "POST /actions/{action} roda a mesma rotina da tela, com os mesmos campos. GET /actions traz a lista.",
-            catalog: actionsFor(caller.scopes),
+            catalog: actionsFor(caller.scopes, caller.personalScopes),
           },
           property_fields: {
             how: "GET /properties/{id}/fields traz os campos de cada imóvel com o valor atual: Dossiê, taxas e regras do anúncio e linhas criadas à mão.",

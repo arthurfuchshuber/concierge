@@ -31,6 +31,7 @@ import { INTEGRATION_WINDOW_CLASS } from "@/components/admin-pages/integration-w
 import { AsaasPanel, BancosPanel, bankSummaryRows, useBankConnections } from "@/components/admin-pages/BancosPanel";
 import { BtgPanel, useBtgConfig } from "@/components/admin-pages/BtgPanel";
 import { asaasItem, isBtgItem, onlyBanks } from "@/lib/bank-account-label";
+import { parseIntegrationsReturn, type BankReturn } from "@/lib/bank-return";
 import { getMyGoogleCalendarStatus } from "@/lib/google-calendar.functions";
 import { getMyClicksignConfig } from "@/lib/clicksign.functions";
 import { getChannexStatus } from "@/lib/channex.functions";
@@ -95,13 +96,23 @@ const INTEGRATIONS: IntegrationConfig[] = [
   },
   {
     key: "bancos",
-    nome: "Bancos",
+    nome: "Contas Bancárias PJ",
     descricao: "Contas bancárias da empresa conectadas via Open Finance.",
-    subtitulo: "Integração bancária",
+    subtitulo: "Contas da empresa",
     categoria: "Financeiro",
     icon: Landmark,
     detalhe:
-      "Conecte as contas da empresa pelo Open Finance para importar saldos e transações, em modo somente leitura.",
+      "Conecte as contas da empresa (pessoa jurídica) pelo Open Finance para importar saldos e transações, em modo somente leitura.",
+  },
+  {
+    key: "bancos_pf",
+    nome: "Contas Bancárias PF",
+    descricao: "Suas contas bancárias pessoais conectadas via Open Finance.",
+    subtitulo: "Suas contas pessoais",
+    categoria: "Financeiro",
+    icon: Landmark,
+    detalhe:
+      "Conecte as suas contas de pessoa física pelo Open Finance. Cada pessoa conecta as próprias contas e só ela as vê.",
   },
   {
     key: "asaas",
@@ -159,9 +170,10 @@ const STATUS_LABEL: Record<StatusKey, string> = { ativa: "Conectada", inativa: "
 /**
  * INDIVIDUAL × EMPRESA (28/12/2026, regra do titular): o que é de cada pessoa, ela mesma conecta e cuida; o que é
  * da empresa, só titular, sócio ou administrador alteram, e o resto da equipe vê a situação.
- * De cada pessoa: as chaves da API do ConciergeIA (o painel aplica o teto dela) e a Google Agenda (conta Google própria).
+ * De cada pessoa: as chaves da API do ConciergeIA (o painel aplica o teto dela), a Google Agenda (conta Google própria)
+ * e as Contas Bancárias PF (29/12/2026: contas pessoais de quem conecta; ninguém mais as vê).
  */
-const PERSONAL = new Set<string>(["api_leitura", "gcal"]);
+const PERSONAL = new Set<string>(["api_leitura", "gcal", "bancos_pf"]);
 
 /**
  * Da empresa em que o sócio (co-titular) já altera de verdade: a rotina do servidor resolve a CONTA e aceita o sócio
@@ -205,6 +217,8 @@ export function useIntegrationStatusQueries() {
 
   // Bancos e Asaas PJ: status da conta em tela (mesma resolução das demais integrações).
   const banks = useBankConnections(true, accountOwnerId);
+  // Contas Bancárias PF: sempre as de quem está logado, em qualquer conta em tela.
+  const banksPf = useBankConnections(true, null, "pf");
   const channexFn = useServerFn(getChannexStatus);
   const channex = useQuery({
     queryKey: ["channex-status"],
@@ -235,7 +249,7 @@ export function useIntegrationStatusQueries() {
     staleTime: QUERY_STALE_MS,
     gcTime: QUERY_GC_MS,
   });
-  return { cs, gcal, banks, channex, fiscal, summary };
+  return { cs, gcal, banks, banksPf, channex, fiscal, summary };
 }
 
 export function IntegracoesPage() {
@@ -243,7 +257,7 @@ export function IntegracoesPage() {
   const accountOwnerId = impersonation?.userId ?? null;
   const [q, setQ] = useState("");
 
-  const { cs, gcal, banks, channex, fiscal, summary } = useIntegrationStatusQueries();
+  const { cs, gcal, banks, banksPf, channex, fiscal, summary } = useIntegrationStatusQueries();
   // As integrações são da conta: o resumo vale para todos; a consulta própria de cada uma só soma.
   const acct = summary.data;
   // Todos veem os cards; o que é da empresa, só titular, sócio ou administrador conecta, edita ou desconecta.
@@ -257,6 +271,8 @@ export function IntegracoesPage() {
   const gcalActive = !!gcal.data?.connected;
   const bankItems = onlyBanks(banks.data?.items ?? []);
   const bancosActive = bankItems.length > 0 || !!acct?.bancos;
+  // Pessoal: vale só o que a própria pessoa conectou, nunca o resumo da conta.
+  const bancosPfActive = (banksPf.data?.items ?? []).length > 0;
   const asaasRow = asaasItem(banks.data?.items ?? []);
   const asaasActive = !!asaasRow || !!acct?.asaas;
   // A conexão do BTG é da própria conta; em outra conta, o que se vê é o banco já espelhado no painel.
@@ -279,13 +295,15 @@ export function IntegracoesPage() {
   });
   const apiActive = !!apiKeys.data?.keys.some((k) => !k.revokedAt && (!k.expiresAt || Date.parse(k.expiresAt) > Date.now()));
   const bankRows = bankSummaryRows(banks.data?.items ?? [], banks.data?.accounts ?? []);
+  const bankRowsPf = bankSummaryRows(banksPf.data?.items ?? [], banksPf.data?.accounts ?? []);
   // Todos os cards abrem recolhidos (pedido 10/11/2026): a lista de bancos só aparece ao tocar na seta.
   const [bancosOpen, setBancosOpen] = useRestorableState("IntegracoesPage:IntegracoesPage:bancosOpen", false, { perInstance: true });
+  const [bancosPfOpen, setBancosPfOpen] = useRestorableState("IntegracoesPage:IntegracoesPage:bancosPfOpen", false, { perInstance: true });
 
   // Primeira carga: até cada consulta responder não sabemos se a integração está ativa.
   // Nunca declarar "inativa"/"Conectar" nesse intervalo (evita o flash e o layout shift).
   const mobileLoading =
-    (cs.isLoading && !cs.data) || (gcal.isLoading && !gcal.data) || (banks.isLoading && !banks.data) || (summary.isLoading && !summary.data);
+    (cs.isLoading && !cs.data) || (gcal.isLoading && !gcal.data) || (banks.isLoading && !banks.data) || (banksPf.isLoading && !banksPf.data) || (summary.isLoading && !summary.data);
 
   const items = useMemo(
     () =>
@@ -295,6 +313,7 @@ export function IntegracoesPage() {
         else if (cfg.key === "clicksign") statusKey = csActive ? "ativa" : "inativa";
         else if (cfg.key === "gcal") statusKey = gcalActive ? "ativa" : "inativa";
         else if (cfg.key === "bancos") statusKey = bancosActive ? "ativa" : "inativa";
+        else if (cfg.key === "bancos_pf") statusKey = bancosPfActive ? "ativa" : "inativa";
         else if (cfg.key === "airbnb_ai") statusKey = airbnbActive ? "ativa" : "inativa";
         else if (cfg.key === "asaas") statusKey = asaasActive ? "ativa" : "inativa";
         else if (cfg.key === "btg") statusKey = btgActive ? "ativa" : "inativa";
@@ -306,7 +325,7 @@ export function IntegracoesPage() {
           (a, b) =>
             STATUS_ORDER[a.statusKey] - STATUS_ORDER[b.statusKey] || a.cfg.nome.localeCompare(b.cfg.nome, "pt-BR"),
         ),
-    [csActive, gcalActive, bancosActive, asaasActive, btgActive, fiscalActive, apiActive, airbnbActive],
+    [csActive, gcalActive, bancosActive, bancosPfActive, asaasActive, btgActive, fiscalActive, apiActive, airbnbActive],
   );
 
   // CELULAR — mockup "Proposta · Integrações" (05/11/2026): quadradinhos compactos, sem rótulos de seção;
@@ -331,6 +350,18 @@ export function IntegracoesPage() {
     else toast.error("Não foi possível conectar o BTG Pactual. Tente novamente.");
     setPanel("btg");
   }, [setPanel]);
+  // Volta do banco por ESTA aba (`/banco/retorno` não pôde se fechar): abre a janela de contas do alcance e entrega
+  // o resultado a ela uma vez; o endereço é limpo para um recarregar não repetir.
+  const [bankReturn, setBankReturn] = useState<BankReturn | null>(null);
+  useEffect(() => {
+    const r = parseIntegrationsReturn(window.location.search, Date.now());
+    if (!r) return;
+    const url = new URL(window.location.href);
+    for (const k of ["banco", "resultado", "item"]) url.searchParams.delete(k);
+    window.history.replaceState(window.history.state, "", url);
+    setBankReturn(r);
+    setPanel(r.scope === "pf" ? "bancos_pf" : "bancos");
+  }, [setPanel]);
   // A janela só abre para quem pode abrir aquela integração (inclui o estado restaurado ao recarregar).
   const consults = (key: string) => TEAM_CAN_CONSULT.has(key) && items.some((i) => i.cfg.key === key && i.statusKey === "ativa");
   const panelCfg = INTEGRATIONS.find((i) => i.key === panel && !COMING_SOON.has(i.key) && (manages(i.key) || consults(i.key))) ?? null;
@@ -353,9 +384,11 @@ export function IntegracoesPage() {
           ? mobileItems.map(({ cfg }) => <IntegrationSkeletonMobile key={cfg.key} />)
           : mobileItems.map(({ cfg, statusKey }) => {
           const act = statusKey === "ativa";
-          const isBancos = cfg.key === "bancos";
-          const canToggle = isBancos && act && bankRows.length > 0;
-          const open = canToggle && bancosOpen;
+          // Lista de bancos no card: as contas da empresa (PJ) e, no card pessoal, as de quem está logado (PF).
+          const isPf = cfg.key === "bancos_pf";
+          const rows = cfg.key === "bancos" ? bankRows : isPf ? bankRowsPf : [];
+          const canToggle = act && rows.length > 0;
+          const open = canToggle && (isPf ? bancosPfOpen : bancosOpen);
           const manageable = manages(cfg.key);
           const consultable = !manageable && consults(cfg.key);
           return (
@@ -371,20 +404,9 @@ export function IntegracoesPage() {
               )}
               <div className="flex min-h-[99px] flex-col">
                 <div className="min-w-0">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div className="ds-card-title text-foreground">{cfg.nome}</div>
-                    {canToggle && (
-                      <button
-                        type="button"
-                        aria-label={open ? "Recolher bancos" : "Expandir bancos"}
-                        aria-expanded={open}
-                        onClick={() => setBancosOpen((v) => !v)}
-                        className="-mr-0.5 grid size-4 flex-none cursor-pointer place-items-center text-muted-foreground"
-                      >
-                        <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
-                      </button>
-                    )}
-                  </div>
+                  {/* O nome ocupa a linha inteira e quebra em duas linhas quando não cabe (29/12/2026): "PJ"/"PF" no fim do nome
+                      é o que distingue os cards e nunca some atrás de reticências; a seta fica na linha da situação. */}
+                  <div className="ds-card-title whitespace-normal! text-foreground">{cfg.nome}</div>
                   <div className="mt-[3px] min-h-[15px] truncate text-[11px] leading-[15px] text-muted-foreground">{cfg.subtitulo}</div>
                   <div
                     data-testid="integration-status"
@@ -394,12 +416,23 @@ export function IntegracoesPage() {
                     )}
                   >
                     <span aria-hidden className={cn("size-1.5 flex-none rounded-full", act ? "bg-success" : "bg-muted-foreground/50")} />
-                    <span className="truncate">{STATUS_LABEL[statusKey]}</span>
+                    <span className="min-w-0 flex-1 truncate">{STATUS_LABEL[statusKey]}</span>
+                    {canToggle && (
+                      <button
+                        type="button"
+                        aria-label={isPf ? (open ? "Recolher contas pessoais" : "Expandir contas pessoais") : open ? "Recolher bancos" : "Expandir bancos"}
+                        aria-expanded={open}
+                        onClick={() => (isPf ? setBancosPfOpen : setBancosOpen)((v) => !v)}
+                        className="-mr-0.5 grid size-4 flex-none cursor-pointer place-items-center text-muted-foreground"
+                      >
+                        <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+                      </button>
+                    )}
                   </div>
                 </div>
                 {open && (
                   <div className="mt-2.5 min-w-0 border-t border-border/60 pt-2">
-                    {bankRows.map((r, i) => (
+                    {rows.map((r, i) => (
                       <div key={r.id} className={cn("min-w-0", i === 0 ? "pb-[9px] pt-0.5" : "border-t border-border/60 pb-0.5 pt-[9px]")}>
                         <div className="truncate text-[11.5px] font-bold leading-[15px] text-foreground">{r.name}</div>
                         {r.account && <div className="mt-0.5 truncate text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{r.account}</div>}
@@ -458,7 +491,10 @@ export function IntegracoesPage() {
           ) : panelCfg?.key === "clicksign" ? (
             <ClicksignPanel accountOwnerId={accountOwnerId} readOnly={!!accountOwnerId || !manages("clicksign")} inWindow />
           ) : panelCfg?.key === "bancos" ? (
-            <BancosPanel inWindow readOnly={!manages("bancos")} ownerId={accountOwnerId} />
+            <BancosPanel inWindow readOnly={!manages("bancos")} ownerId={accountOwnerId} returned={bankReturn?.scope === "pj" ? bankReturn : null} />
+          ) : panelCfg?.key === "bancos_pf" ? (
+            // Pessoal: quem abre cuida das próprias contas, em qualquer conta em tela.
+            <BancosPanel inWindow scope="pf" returned={bankReturn?.scope === "pf" ? bankReturn : null} />
           ) : panelCfg?.key === "airbnb_ai" ? (
             <AirbnbAiPanel readOnly={!manages("airbnb_ai")} />
           ) : panelCfg?.key === "fiscal" ? (

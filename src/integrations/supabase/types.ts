@@ -9499,6 +9499,10 @@ export type Database = {
         Args: { _invite_id: string }
         Returns: boolean
       }
+      accessible_property_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       account_member_role_of: {
         Args: { _owner_id: string; _user_id: string }
         Returns: Database["public"]["Enums"]["account_member_role"]

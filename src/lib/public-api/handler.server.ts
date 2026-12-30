@@ -331,10 +331,16 @@ export function apiHandlers(ops: Partial<Record<ApiMethod, ApiOperation>>, getDb
   return out;
 }
 
-export function apiReadHandlers(scope: ApiScope, read: (ctx: ApiReadContext) => Promise<unknown>, getDb: () => Promise<ApiDb> = adminDb) {
+export function apiReadHandlers(
+  scope: ApiScope,
+  read: (ctx: ApiReadContext) => Promise<unknown>,
+  getDb: () => Promise<ApiDb> = adminDb,
+  /** `personal`: a rota também entrega o que é da própria pessoa (Contas Bancárias PF); ver `personalScopes`. */
+  opts: { personal?: boolean } = {},
+) {
   const GET = securePublicHandler("public-api", async ({ request }: { request: Request }) => {
     const db = await getDb();
-    const auth = await authenticateApiRequest(request, scope, db);
+    const auth = await authenticateApiRequest(request, scope, db, Date.now(), undefined, opts);
     if (!auth.ok) return auth.response;
     const { caller } = auth;
     const params = new URL(request.url).searchParams;

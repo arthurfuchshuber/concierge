@@ -635,11 +635,11 @@ const T1 = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1";
 const T_OTHER = "dddddddd-dddd-4ddd-8ddd-ddddddddddd9";
 const PROV = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1";
 
-function opsDb() {
+function opsDb(extra: Record<string, Row[]> = {}) {
   const stay = (id: string, property: string, extra: Row = {}) => ({
     id, property_id: property, source: "channex", status: "confirmed", checkin_date: "2020-01-01", checkout_date: "2020-01-05", ...extra,
   });
-  return fakeDb({
+  const tables: Record<string, Row[]> = {
     properties: [
       { id: P1, owner_id: OWNER, archived_at: null, checkin_time: "15:00", checkin_time_max: "22:00", checkout_time: "11:00", cleaning_price_normal_cents: 15000, cleaning_price_full_cents: 30000, cleaning_duration_normal_minutes: 120, cleaning_duration_full_minutes: 240, maps_url: "https://maps.example/x", lock_code: "1234", wifi_password: "segredo" },
       { id: P2, owner_id: OWNER, archived_at: null },
@@ -695,7 +695,9 @@ function opsDb() {
     property_playbook_entries: [{ property_id: P1, field_key: "f:descarte_de_lixo", value: "Lixeira azul" }],
     property_checkout_items: [],
     property_emergency_contacts: [],
-  });
+  };
+  for (const [name, rows] of Object.entries(extra)) tables[name] = [...(tables[name] ?? []), ...rows];
+  return fakeDb(tables);
 }
 
 const lastAudit = () => (audit.write.mock.calls.at(-1) as unknown as [string, Row])[1];
@@ -714,7 +716,7 @@ describe("bancos: a API reconhece o que está conectado na conta", () => {
     ]);
     expect(banks[0]!.accounts).toEqual([
       { id: "a1", type: "checking", name: "Conta Corrente", number_last4: "4087", currency: "BRL", balance: 912.95, balance_updated_at: null },
-      { id: "a2", type: "credit_card", name: "Cartão PME GOLD", number_last4: "9366", currency: "BRL", balance: -1770.38, balance_updated_at: null, credit_limit: 47000, available_credit_limit: 41828.96 },
+      { id: "a2", type: "credit_card", name: "Cartão PME GOLD", number_last4: "9366", currency: "BRL", balance: null, balance_updated_at: null, credit_limit: 47000, available_credit_limit: 41828.96, used_credit_limit: 5171.04, bill_status: "unavailable", current_bill: null, last_closed_bill: null, open_cycle: null, reported_balance: -1770.38, current_bill_amount: null, bill_due_date: null },
     ]);
     const text = JSON.stringify(banks);
     for (const leak of ["57.851", "EMPRESA LTDA", "00877408-7", "Itaú", "nu-old"]) expect(text).not.toContain(leak);
@@ -726,6 +728,75 @@ describe("bancos: a API reconhece o que está conectado na conta", () => {
     expect(page.data).toEqual([
       { id: "x1", account_id: "a1", date: "2026-12-16T12:00:00+00:00", amount: -150, direction: "debit", status: "posted", description: "PIX ENVIADO", category: "Transfer", currency: "BRL" },
     ]);
+  });
+
+  // Regra do titular (29/12/2026): "a API precisa liberar todo e qualquer dado que AQUELE USUÁRIO possa ter acesso".
+  const PERSON = "44444444-4444-4444-8444-444444444444";
+  const personalWorld = () =>
+    opsDb({
+      malvo_items: [
+        { malvo_item_id: "pf-titular", account_owner_id: OWNER, connector_name: "Banco Pessoal do Titular", institution_type: "PERSONAL_BANK", status: "UPDATED", environment: "PRODUCTION", deleted_at: null },
+        { malvo_item_id: "pf-membro", account_owner_id: PERSON, connector_name: "Banco Pessoal do Membro", institution_type: "PERSONAL_BANK", status: "UPDATED", environment: "PRODUCTION", deleted_at: null },
+        { malvo_item_id: "pf-membro-off", account_owner_id: PERSON, connector_name: "Pessoal Desligado", institution_type: "PERSONAL_BANK", status: "UPDATED", environment: "PRODUCTION", deleted_at: "2026-12-01T00:00:00Z" },
+        // O membro também é titular de outra conta: a empresa DELE não é desta chave.
+        { malvo_item_id: "pj-do-membro", account_owner_id: PERSON, connector_name: "Empresa do Membro", institution_type: "BUSINESS_BANK", status: "UPDATED", environment: "PRODUCTION", deleted_at: null },
+      ],
+      malvo_accounts: [
+        { malvo_account_id: "pf-a", malvo_item_id: "pf-titular", account_owner_id: OWNER, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/999", balance: 77 },
+        { malvo_account_id: "pm-a", malvo_item_id: "pf-membro", account_owner_id: PERSON, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/555", balance: 33 },
+        { malvo_account_id: "pm-off", malvo_item_id: "pf-membro-off", account_owner_id: PERSON, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/444", balance: 1 },
+        { malvo_account_id: "pjm-a", malvo_item_id: "pj-do-membro", account_owner_id: PERSON, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/333", balance: 2 },
+      ],
+      malvo_transactions: [
+        { malvo_transaction_id: "pf-x", malvo_account_id: "pf-a", account_owner_id: OWNER, date: "2026-12-16T13:00:00+00:00", amount: -9, type: "DEBIT", status: "POSTED", description: "MERCADO DO TITULAR", deleted_at: null },
+        { malvo_transaction_id: "pm-x", malvo_account_id: "pm-a", account_owner_id: PERSON, date: "2026-12-16T14:00:00+00:00", amount: -7, type: "DEBIT", status: "POSTED", description: "MERCADO DO MEMBRO", deleted_at: null },
+        { malvo_transaction_id: "pm-off-x", malvo_account_id: "pm-off", account_owner_id: PERSON, date: "2026-12-16T15:00:00+00:00", amount: -1, type: "DEBIT", status: "POSTED", description: "CONTA DESLIGADA", deleted_at: null },
+        { malvo_transaction_id: "pjm-x", malvo_account_id: "pjm-a", account_owner_id: PERSON, date: "2026-12-16T16:00:00+00:00", amount: -2, type: "DEBIT", status: "POSTED", description: "EMPRESA DO MEMBRO", deleted_at: null },
+      ],
+    });
+  const range = { from: "2026-12-01", to: "2026-12-17", accountId: null, limit: 100, offset: 0 };
+
+  it("chave do titular: sai a empresa (pj) E a conta pessoal dele (pf), na lista e no extrato; nunca a de outra pessoa", async () => {
+    const { db } = personalWorld();
+    const key = caller(["banks:read"]);
+    const banks = await readBanks(db, key);
+    expect(banks.map((b) => [b.id, b.scope])).toEqual([["btg", "pj"], ["asaas", "pj"], ["pf-titular", "pf"]]);
+    expect(banks[2]!.accounts.map((a) => [a.id, a.number_last4, a.balance])).toEqual([["pf-a", "1999", 77]]);
+    const page = await readBankTransactions(db, key, range);
+    expect(page.data.map((t) => t.id)).toEqual(["pf-x", "x1"]);
+    expect(JSON.stringify([banks, page])).not.toMatch(/Membro|MEMBRO|DESLIGADA/);
+  });
+
+  it("chave de um membro: sai a empresa e SÓ a conta pessoal dele; a do titular, a desligada e a empresa de outra conta dele ficam fora", async () => {
+    const { db } = personalWorld();
+    const key = { ...caller(["banks:read"]), memberUserId: PERSON };
+    const banks = await readBanks(db, key);
+    expect(banks.map((b) => [b.id, b.scope])).toEqual([["btg", "pj"], ["asaas", "pj"], ["pf-membro", "pf"]]);
+    const page = await readBankTransactions(db, key, range);
+    expect(page.data.map((t) => t.id)).toEqual(["pm-x", "x1"]);
+    for (const hidden of ["pf-a", "pm-off", "pjm-a"]) {
+      expect((await readBankTransactions(db, key, { ...range, accountId: hidden })).data).toEqual([]);
+    }
+    expect(JSON.stringify([banks, page])).not.toMatch(/Titular|TITULAR|DESLIGADA|Empresa do Membro/);
+  });
+
+  it("membro sem a permissão dos bancos da empresa: a chave entrega só a conta pessoal dele", async () => {
+    const { db } = personalWorld();
+    const key = { ...caller([]), memberUserId: PERSON, personalScopes: normalizeScopes(["banks:read"]) };
+    const banks = await readBanks(db, key);
+    expect(banks.map((b) => [b.id, b.scope])).toEqual([["pf-membro", "pf"]]);
+    const page = await readBankTransactions(db, key, range);
+    expect(page.data.map((t) => t.id)).toEqual(["pm-x"]);
+    expect((await readBankTransactions(db, key, { ...range, accountId: "a1" })).data).toEqual([]);
+  });
+
+  it("extrato juntando empresa e conta pessoal: a paginação segue a ordem do mais novo para o mais antigo", async () => {
+    const { db } = personalWorld();
+    const key = { ...caller(["banks:read"]), memberUserId: PERSON };
+    const first = await readBankTransactions(db, key, { ...range, limit: 1 });
+    expect([first.data.map((t) => t.id), first.hasMore]).toEqual([["pm-x"], true]);
+    const second = await readBankTransactions(db, key, { ...range, limit: 1, offset: 1 });
+    expect([second.data.map((t) => t.id), second.hasMore]).toEqual([["x1"], false]);
   });
 
   it("chave sem a permissão de bancos recebe 403; com ela, a rota responde", async () => {

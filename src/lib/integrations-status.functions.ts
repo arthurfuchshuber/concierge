@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { asaasItem, isBtgItem, onlyBanks } from "@/lib/bank-account-label";
+import { PERSONAL_BANK_TYPE } from "@/lib/bank-scope";
 
 /**
  * O que está ligado na CONTA (28/12/2026, regra do titular: as integrações são da conta; só a API do ConciergeIA
@@ -42,7 +43,8 @@ export const runGetAccountIntegrationsStatus = createServerOnlyFn(
     // Toda consulta filtra pela conta no código: aqui o cliente é o de serviço, a RLS não protege.
     const [creds, bankItems, airbnb, listings, fiscalCompanies, fiscalConns] = await Promise.all([
       db.from("host_integration_credentials").select("provider, status, api_token_encrypted").eq("owner_id", ownerId).in("provider", ["clicksign", "btg"]),
-      db.from("malvo_items").select("malvo_item_id").eq("account_owner_id", ownerId).is("deleted_at", null),
+      // Só o que é da EMPRESA: as contas pessoais (PF) do titular ficam sob o mesmo dono e nunca contam aqui.
+      db.from("malvo_items").select("malvo_item_id").eq("account_owner_id", ownerId).is("deleted_at", null).or(`institution_type.is.null,institution_type.neq.${PERSONAL_BANK_TYPE}`),
       db.from("airbnb_accounts").select("id").eq("owner_id", ownerId).eq("status", "active").is("disconnected_at", null).limit(1),
       db.from("property_listing_raw_data").select("property_id, properties!inner(owner_id)").eq("properties.owner_id", ownerId).limit(1),
       db.from("fiscal_companies").select("connection_id, status").eq("owner_id", ownerId).is("soft_deleted_at", null),

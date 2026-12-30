@@ -130,5 +130,5 @@ describe("rastro do desfecho", () => {
 
 it("o roteiro diz o que fazer com quem está saindo, e chega a quem já saiu", () => {
   const p = buildSystemPrompt("airbnb", undefined, { phase: "post_checkout" });
-  expect(p).toContain("De quem está saindo ou já saiu, agradeça o aviso sem perguntar preferência e declare deferredMaintenance para defeitos menores que não impeçam o uso; o que compromete o uso na próxima estadia ou traz risco deve ser levado à equipe.");
+  expect(p).toContain("De quem está saindo ou já saiu, agradeça o aviso sem perguntar preferência e declare deferredMaintenance; o que compromete a próxima estadia ou traz risco vai à equipe.");
 });

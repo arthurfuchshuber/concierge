@@ -5,9 +5,9 @@ import { BancosPanel } from "@/components/admin-pages/BancosPanel";
 export const Route = createFileRoute("/_authenticated/admin/dashboard/bancos")({
   head: () => ({
     meta: [
-      { title: "Contas Bancárias | ConciergeIA" },
+      { title: "Contas Bancárias PJ | ConciergeIA" },
       { name: "description", content: "Contas bancárias da empresa conectadas via Open Finance." },
-      { property: "og:title", content: "Contas Bancárias | ConciergeIA" },
+      { property: "og:title", content: "Contas Bancárias PJ | ConciergeIA" },
       { property: "og:description", content: "Contas bancárias da empresa conectadas via Open Finance." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

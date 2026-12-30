@@ -5,6 +5,9 @@
  *
  * Valores só saem com o escopo `finance:read`; sem ele o bloco `financial` nem existe na resposta.
  */
+import { cardBillState, reportedBalanceOf, storedBillOf, todayInBrazil, usedLimitOf } from "@/lib/bank-card-bill";
+import { forecastOf } from "@/lib/bank-card-forecast";
+
 
 /** Colunas de `properties` que a API lê. NUNCA incluir colunas de acesso (D9) nem contato do anfitrião. */
 export const PROPERTY_COLUMNS =
@@ -382,7 +385,7 @@ export function projectProvider(row: Row, properties: ProviderProperty[] = []) {
 // ---- Bancos (Open Finance e Asaas): só leitura. Documento, titular e número inteiro da conta nunca saem.
 export const BANK_ITEM_COLUMNS = "malvo_item_id, connector_name, status, environment, last_synced_at";
 export const BANK_ACCOUNT_COLUMNS =
-  "malvo_account_id, malvo_item_id, type, subtype, name, marketing_name, number, currency_code, balance, balance_updated_at, credit_data";
+  "malvo_account_id, malvo_item_id, type, subtype, name, marketing_name, number, currency_code, balance, balance_updated_at, balance_payload, credit_data";
 export const BANK_TRANSACTION_COLUMNS = "malvo_transaction_id, malvo_account_id, date, amount, type, status, description, category, currency_code";
 
 export function bankAccountType(row: Row): "checking" | "savings" | "credit_card" | "other" {
@@ -394,33 +397,74 @@ export function bankAccountType(row: Row): "checking" | "savings" | "credit_card
   return "other";
 }
 
-export function projectBankAccount(row: Row) {
+function projectOpenCycle(balancePayload: unknown) {
+  const f = forecastOf(balancePayload);
+  if (!f) return null;
+  const period = (p: { until: string; amount: number; count: number }) => ({ until: p.until, posted_amount: p.amount, transactions: p.count });
+  return { partial: true as const, basis: f.basis, current: period(f.open), upcoming: f.upcoming.map(period) };
+}
+
+/**
+ * Conta ou cartão na API. Em CARTÃO, `balance` só tem valor quando existe fatura publicada a vencer (é ela); sem
+ * isso é `null`. Em 29/12/2026 ele trazia a última fatura (BTG: R$ 6.360,58, vencida em 15/12 e paga) e um robô
+ * respondeu que aquele era o "débito atual". Cada número do cartão sai no seu campo, com nome próprio:
+ * `current_bill` (oficial, a vencer), `last_closed_bill` (histórico), `open_cycle` (parcial) e `used_credit_limit`
+ * (limite em uso, atualizado pelo banco na hora da compra; não é a fatura).
+ */
+export function projectBankAccount(row: Row, today: string = todayInBrazil()) {
   const type = bankAccountType(row);
   const digits = (str(row["number"]) ?? "").replace(/\D/g, "");
-  const credit = obj(row["credit_data"]);
-  return {
+  const base = {
     id: String(row["malvo_account_id"]),
     type,
     name: str(row["marketing_name"]) ?? str(row["name"]),
     number_last4: digits ? digits.slice(-4) : null,
     currency: str(row["currency_code"]) ?? "BRL",
-    balance: num(row["balance"]),
-    balance_updated_at: str(row["balance_updated_at"]),
-    ...(type === "credit_card"
-      ? { credit_limit: num(credit["creditLimit"]), available_credit_limit: num(credit["availableCreditLimit"]) }
-      : {}),
+  };
+  const updatedAt = str(row["balance_updated_at"]);
+  if (type !== "credit_card") return { ...base, balance: num(row["balance"]), balance_updated_at: updatedAt };
+
+  const credit = obj(row["credit_data"]);
+  const payload = row["balance_payload"];
+  const bill = storedBillOf(payload);
+  const state = cardBillState(bill?.dueDate, today);
+  // Com fatura guardada, o valor gravado na conta é o dela (`malvo.server.ts`).
+  const billAmount = bill ? (bill.totalAmount ?? num(row["balance"])) : null;
+  const current = state === "published" && bill ? { amount: billAmount, due_date: bill.dueDate } : null;
+  return {
+    ...base,
+    balance: current ? current.amount : null,
+    balance_updated_at: updatedAt,
+    credit_limit: num(credit["creditLimit"]),
+    available_credit_limit: num(credit["availableCreditLimit"]),
+    // Limite em uso = total − disponível. Não é a fatura: soma a fatura aberta e as parcelas dos meses seguintes.
+    used_credit_limit: usedLimitOf(credit),
+    bill_status: state,
+    // Fatura oficial publicada pelo banco com vencimento hoje ou depois.
+    current_bill: current,
+    // Última fatura publicada com vencimento passado: histórico, não prova dívida nem pagamento.
+    last_closed_bill: state === "historical" && bill ? { amount: billAmount, due_date: bill.dueDate } : null,
+    // Ciclo aberto: soma PARCIAL do que o banco já lançou e ainda não faturou; nunca é a fatura.
+    open_cycle: projectOpenCycle(payload),
+    // Saldo que o banco informa para o cartão pelo Open Finance; não é a fatura e varia de sentido entre bancos.
+    reported_balance: bill ? reportedBalanceOf(payload) : num(row["balance"]),
+    // Mantidos para quem já integrou: iguais a `current_bill.amount` e ao vencimento da fatura guardada.
+    current_bill_amount: current ? current.amount : null,
+    bill_due_date: bill?.dueDate ?? null,
   };
 }
 
-export function projectBank(item: Row, accounts: Row[]) {
+/** `scope`: "pj" = da empresa (Contas Bancárias PJ); "pf" = conta pessoal de quem criou a chave (Contas Bancárias PF). */
+export function projectBank(item: Row, accounts: Row[], scope: "pj" | "pf" = "pj") {
   const status = (str(item["status"]) ?? "").toUpperCase();
   return {
     id: String(item["malvo_item_id"]),
+    scope,
     name: str(item["connector_name"]),
     source: str(item["environment"]) === "asaas_api" ? ("asaas" as const) : str(item["environment"]) === "btg_api" ? ("btg" as const) : ("open_finance" as const),
     status: status === "UPDATED" ? ("connected" as const) : status === "UPDATING" ? ("updating" as const) : ("attention" as const),
     last_synced_at: str(item["last_synced_at"]),
-    accounts: accounts.map(projectBankAccount),
+    accounts: accounts.map((account) => projectBankAccount(account)),
   };
 }
 

@@ -318,11 +318,11 @@ const plainNumber = (v: unknown) => String(v ?? "").replace(/\D/g, "").replace(/
 export async function btgOpenFinanceNumbers(owner: string): Promise<Set<string>> {
   const db = await admin();
   const [items, accounts] = await Promise.all([
-    db.from("malvo_items").select("malvo_item_id, connector_name").eq("account_owner_id", owner).is("deleted_at", null),
+    db.from("malvo_items").select("malvo_item_id, connector_name, institution_type").eq("account_owner_id", owner).is("deleted_at", null),
     db.from("malvo_accounts").select("malvo_item_id, number, bank_data").eq("account_owner_id", owner),
   ]);
   if (items.error || accounts.error) throw new Error("btg_read_failed");
-  const banks = new Set(((items.data ?? []) as Row[]).filter((i) => i["malvo_item_id"] !== btgItemId(owner) && /btg/i.test(String(i["connector_name"] ?? ""))).map((i) => i["malvo_item_id"]));
+  const banks = new Set(((items.data ?? []) as Row[]).filter((i) => i["institution_type"] !== "PERSONAL_BANK" /* conta pessoal (PF) do titular não é a do BTG Empresas */ && i["malvo_item_id"] !== btgItemId(owner) && /btg/i.test(String(i["connector_name"] ?? ""))).map((i) => i["malvo_item_id"]));
   const numbers = ((accounts.data ?? []) as Row[])
     .filter((a) => banks.has(a["malvo_item_id"]))
     .flatMap((a) => [obj(a["bank_data"])["transferNumber"], a["number"]])
