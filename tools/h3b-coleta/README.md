@@ -36,6 +36,11 @@ consulta devolve uma linha `{"situacao": "tabela_ausente"}`. `query_to_xml` é a
 (o teste T3 confere) e exige servidor compilado com libxml. Os testes T1 e T5 provam que reverter a 9.1 devolve
 exatamente o texto aprovado e que, com a tabela presente, a saída é a mesma.
 
+## Revisão 9.2 (30/12/2026)
+
+Os quatro blocos não exibem conteúdo de comentário nos textos coletados (ACL inalterada): a remoção roda depois de toda a máscara e erra para o lado de remover. Definida em `h3b-coleta/revisao92.py`; revertê-la devolve a 9.1.
+Teste: `testes/testa-comentarios.py` (PostgreSQL 16).
+
 ## Sombra R10 (opcional, só por invocação explícita)
 
 A sombra **não altera a saída da R9**: é um comando separado, que relê os campos SQL que o bloco coleta e só anota o

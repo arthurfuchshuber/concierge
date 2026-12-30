@@ -32,6 +32,7 @@ sys.path.insert(0, RAIZ)
 import sombra as S  # noqa: E402
 sys.path.insert(0, os.path.join(RAIZ, 'h3b-coleta'))
 import revisao91 as R91  # noqa: E402  (revisão 9.1: blocos 1 e 3 derivados da revisão 9 por substituição exata)
+import revisao92 as R92  # noqa: E402  (revisão 9.2: comentários nunca saem)
 
 SERVIDORES = {'16': {'socket': '/var/run/postgresql', 'porta': 5432, 'versao': 160016},
               '17': {'socket': '/tmp', 'porta': 5437, 'versao': 170006}}
@@ -109,10 +110,10 @@ def t5():
         if not re.fullmatch(r'bloco[1-4]', e['papel']): continue
         n = int(e['papel'][-1]); atual = open(os.path.join(RAIZ, 'h3b-coleta', e['papel'] + '.sql'), encoding='utf-8').read()
         try:
-            h = sha(R91.reverte(atual, n)); ida = R91.aplica(R91.reverte(atual, n), n) == atual
+            r91 = R92.reverte(atual); h = sha(R91.reverte(r91, n)); ida = R92.aplica(R91.aplica(R91.reverte(r91, n), n)) == atual
         except ValueError as x:
             h, ida = f'erro: {x}', False
-        rot = 'revisão 9.1 revertida' if R91.SUBST.get(n) else 'inalterado na 9.1'
+        rot = 'revisões 9.2 e 9.1 revertidas' if R91.SUBST.get(n) else 'revisão 9.2 revertida'
         reg('T5', f"R9 {e['papel']} ({rot}) = ORACULO-A", 'ATENDIDO' if h == e['sha256'] and ida else 'NAO_ATENDIDO', h[:16],
             f"oráculo {e['sha256'][:16]}; aplica(reverte(atual)) = atual: {ida}")
     oal = json.loads(git(COMMIT_ALIN, 'auditoria/h3b-r10-e2-alin/ORACULO-ALIN.json'))
