@@ -113,7 +113,7 @@ async function logReading(db: GuestAiDb, i: { tenantId: string; propertyId: stri
       severity: "info",
       conversationId: i.conversationId,
       propertyId: i.propertyId,
-      metadata: { needs_person: i.needsPerson, incident_severity: i.severity, ...(i.reply ? { reply: i.reply.kind } : {}), contract_version: 1 },
+      metadata: { needs_person: i.needsPerson, incident_severity: i.severity, ...(i.reply ? { reply: i.reply.kind === "conducting" && i.reply.handedOff ? "handed_off" : i.reply.kind } : {}), contract_version: 1 },
     });
   } catch {
     /* melhor esforço */

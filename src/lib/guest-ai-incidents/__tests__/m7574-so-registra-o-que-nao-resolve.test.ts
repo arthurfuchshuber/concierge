@@ -112,6 +112,7 @@ describe("a resposta decide se há o que registrar", () => {
     const a = await attend({ ...transfers(), intents: ["informational_query"] }, opens());
     expect(a.r).toMatchObject({ handoff: true });
     expect(a.open).toEqual([]);
+    expect(a.readings).toMatchObject([{ reply: "handed_off" }]); // M7.5.107: passou à equipe, não conduziu
   });
   it("uma pessoa já atende ⇒ a IA se cala e nada é registrado", async () => {
     Object.assign(t["property_chat_conversations"]![0]!, { status: "assigned", assigned_to: id("f"), ai_paused: true });
