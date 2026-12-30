@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T19:04:48.389Z";
+export const GENERATED_AT = "2026-12-30T12:58:55.436Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -868,6 +868,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/permissions/AreaGate.tsx",
     "audience": [],
     "content_hash": "f5a072be47e2e09fbb90667c37bb02ca"
+  },
+  {
+    "doc_key": "rule:arquivoJaGuardado",
+    "kind": "rule",
+    "title": "Regra — arquivoJaGuardado",
+    "content": "\"O ARQUIVO JÁ ESTÁ LÁ\" (30/12/2026, caso Esther / Studio n° 104).\n\nO servidor de arquivos NÃO responde com o código HTTP 409 quando o caminho\njá existe: responde HTTP 400 e põe o 409 dentro do corpo\n(`{\"statusCode\":\"409\",\"error\":\"Duplicate\",\"message\":\"The resource already\nexists\"}`). Olhar só o código HTTP fazia a foto que JÁ tinha chegado ser\ntratada como \"o servidor recusou o arquivo\", e a fila do aparelho parava\npara sempre. O caminho tem identificador único por arquivo, então \"já\nexiste\" só acontece quando a tentativa anterior gravou e a resposta se\nperdeu: é sucesso.",
+    "source_path": "src/lib/media-upload.ts",
+    "audience": [],
+    "content_hash": "06b40c760f48d40b6a6ea6dea4f71e04"
   },
   {
     "doc_key": "rule:ArrivalInstructionsRead",
