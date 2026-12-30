@@ -1985,9 +1985,9 @@ export async function generateGuestAiTurn(
       }
       // Detalhe menor relatado (lâmpada, torneira pingando): pendência baixa no checklist do próximo checkout.
       const maintenance = deps.deferredMaintenance ?? (deps.ops ? null : (i: DeferredMaintenanceRunInput) => runDeferredMaintenance(i, { env }));
-      if (maintenance && decided.deferredMaintenance) {
+      if (maintenance && (decided.deferredMaintenance || decided.deferredMaintenanceInvalid)) {
         try {
-          await maintenance({ turn, decision: decided, history, phase: opsPhase });
+          await maintenance({ turn, decision: decided, history, phase: opsPhase, timezone: opsTimezone });
         } catch {
           console.error("[ia-turno] manutenção adiável falhou");
         }
