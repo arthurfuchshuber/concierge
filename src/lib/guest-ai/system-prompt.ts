@@ -37,7 +37,7 @@ import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { SAME_PLACE_READING } from "./same-place";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
-export const SYSTEM_PROMPT_VERSION = "system.2026-12-30.4";
+export const SYSTEM_PROMPT_VERSION = "system.2026-12-30.5";
 /** Etapa 2.1B · Fase 2: versão do roteiro com o contrato v7 (só com a chave ligada); a v6 acima não muda. */
 export const SYSTEM_PROMPT_V7_VERSION = "system.2026-12-07.v7.1";
 

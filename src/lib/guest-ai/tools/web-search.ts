@@ -117,17 +117,30 @@ export function recordableUrl(url: unknown): string | null {
   }
 }
 
+/**
+ * Itens da resposta do Firecrawl na ordem de uso: notícia e página se alternam, para o teto de resultados não
+ * deixar um tipo de fora. Só o resultado de notícia traz data (M7.5.111).
+ */
+function searchItems(body: Record<string, unknown>): unknown[] {
+  const d = body["data"] as unknown;
+  if (Array.isArray(d)) return d;
+  if (!d || typeof d !== "object") return [];
+  const pick = (k: string) => {
+    const v = (d as Record<string, unknown>)[k];
+    return Array.isArray(v) ? (v as unknown[]) : [];
+  };
+  const news = pick("news");
+  const web = pick("web");
+  return Array.from({ length: Math.max(news.length, web.length) }, (_, i) => [news[i], web[i]])
+    .flat()
+    .filter((v) => v !== undefined);
+}
+
 /** Endereços dos itens que `parseWebSearch` mantém, na mesma ordem e com os mesmos descartes (só para o registro). */
 export function webSearchUrls(body: unknown): string[] {
   const b = body as Record<string, unknown> | null;
   if (!b || typeof b !== "object") return [];
-  const d = b["data"] as unknown;
-  const pick = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []);
-  const lists: unknown[] = Array.isArray(d)
-    ? d
-    : d && typeof d === "object"
-      ? [...pick((d as Record<string, unknown>)["news"]), ...pick((d as Record<string, unknown>)["web"])]
-      : [];
+  const lists = searchItems(b);
   const kept = parseWebSearch(body) ?? [];
   const out: string[] = [];
   const seen = new Set<string>();
@@ -150,12 +163,7 @@ export function parseWebSearch(body: unknown): Array<{ titulo: string; trecho: s
   const b = body as Record<string, unknown> | null;
   if (!b || typeof b !== "object" || b["success"] === false) return null;
   // lista vazia é uma resposta válida do provedor ("sem resultados"), diferente de resposta ilegível (`null`)
-  const d = b["data"] as unknown;
-  const lists: unknown[] = Array.isArray(d)
-    ? d
-    : d && typeof d === "object"
-      ? [...(Array.isArray((d as Record<string, unknown>)["news"]) ? ((d as Record<string, unknown>)["news"] as unknown[]) : []), ...(Array.isArray((d as Record<string, unknown>)["web"]) ? ((d as Record<string, unknown>)["web"] as unknown[]) : [])]
-      : [];
+  const lists = searchItems(b);
   const seen = new Set<string>();
   const out: Array<{ titulo: string; trecho: string | null; data: string; fonte: string | null }> = [];
   for (const raw of lists) {
@@ -217,6 +225,8 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
       lang: "pt",
       ...(isBrazil(ctx.country) ? { country: "br" } : {}),
       ...(tbs ? { tbs } : {}),
+      // M7.5.111: assunto que muda com o tempo também pede notícia, a fonte que informa a data do resultado
+      ...(args.recency === "qualquer" ? {} : { sources: ["web", "news"] }),
     });
     const res = await deps.external("firecrawl", "/v2/search", { signal: deps.signal, body: reqBody, ...(args.atualizar ? { fresh: true } : {}) });
     if (!res.ok) return { ok: false, erro: "indisponivel", estado: "falhou" };

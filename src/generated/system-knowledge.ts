@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-30T22:19:53.396Z";
+export const GENERATED_AT = "2026-12-30T22:24:59.475Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -9769,6 +9769,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/address-lookup.functions.ts",
     "audience": [],
     "content_hash": "6c37cd837b82baaf367a78a79f51090a"
+  },
+  {
+    "doc_key": "rule:searchItems",
+    "kind": "rule",
+    "title": "Regra — searchItems",
+    "content": "Itens da resposta do Firecrawl na ordem de uso: notícia e página se alternam, para o teto de resultados não\ndeixar um tipo de fora. Só o resultado de notícia traz data (M7.5.111).",
+    "source_path": "src/lib/guest-ai/tools/web-search.ts",
+    "audience": [],
+    "content_hash": "286fe8d94775275b68b1e0825e2d674c"
   },
   {
     "doc_key": "rule:SearchMultiSelect",
