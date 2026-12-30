@@ -19,9 +19,10 @@ describe("M7.5.108 · princípio de condução no núcleo das duas IAs", () => {
   it("investigar antes de perguntar, perguntar só o que decide e depende da pessoa, acolher antes", () => {
     for (const p of [...prompts, PANEL]) {
       expect(p).toContain("Investigue com os recursos disponíveis (contexto, fontes, busca, cadastro e dados da situação) antes de perguntar a quem conversa");
-      expect(p).toContain("Pergunte apenas o que for necessário para decidir como avançar e que dependa de informação que a pessoa possa fornecer, inclusive o que ela observa no local");
+      expect(p).toContain("Pergunte apenas o que for necessário para decidir como avançar e que só a pessoa possa informar");
       expect(p).toContain("Acolha a situação e compartilhe o que já sabe de relevante antes de perguntar");
-      expect(p).toContain("Quando o relato puder ter causa externa ou regional, consulte e cruze fontes externas atuais antes de responder, considerando o que encontrar junto aos fatos do imóvel. Isso não substitui o acolhimento nem a ação imediata diante de risco.");
+      expect(p).toContain("Quando uma situação puder decorrer de uma condição externa ou compartilhada, a investigação e a condução são suas");
+      expect(p).toContain("Não transfira a quem conversa verificações que você pode fazer, nem à equipe a condução do que não depende de ação humana. Distinga o que está confirmado, o que é provável e o que segue desconhecido. Isso não substitui o acolhimento nem a ação imediata diante de risco.");
     }
     expect(AI_CORE_PRINCIPLES.match(/Investigue com os recursos disponíveis/g)).toHaveLength(1);
   });

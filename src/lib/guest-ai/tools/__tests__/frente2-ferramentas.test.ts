@@ -128,6 +128,20 @@ describe("1 · search_web", () => {
     expect(registro?.enderecos?.every((u) => /^https?:\/\/[^?#]+$/.test(u))).toBe(true);
   });
 
+  it("M7.5.111: com janela de tempo pede notícia (que traz data) e o teto não deixa a página de fora", async () => {
+    const ext = fakeExternal(FIRECRAWL_BODY);
+    await searchWeb.execute({ query: "situação hoje em Foz", recency: "dia" }, ctx(), { http: null as never, external: ext.http, signal: signal() });
+    await searchWeb.execute({ query: "como funciona o aparelho", recency: "qualquer" }, ctx(), { http: null as never, external: ext.http, signal: signal() });
+    expect(JSON.parse(ext.calls[0]!.body!).sources).toEqual(["web", "news"]);
+    expect(JSON.parse(ext.calls[1]!.body!).sources).toBeUndefined();
+    const item = (k: string, i: number) => ({ title: `${k} ${i}`, url: `https://${k}.com.br/${i}` });
+    const itens = parseWebSearch({
+      success: true,
+      data: { news: [1, 2, 3, 4, 5].map((i) => ({ ...item("noticia", i), date: "há 1 hora" })), web: [1, 2, 3, 4, 5].map((i) => item("pagina", i)) },
+    })!;
+    expect(itens.map((r) => r.titulo)).toEqual(["noticia 1", "pagina 1", "noticia 2", "pagina 2", "noticia 3"]);
+  });
+
   it("janela 'qualquer' não manda filtro de tempo; fora do Brasil não força país", async () => {
     const ext = fakeExternal(FIRECRAWL_BODY);
     await searchWeb.execute({ query: "tide Lisbon today", recency: "qualquer" }, ctx({ country: "Portugal" }), { http: null as never, external: ext.http, signal: signal() });
