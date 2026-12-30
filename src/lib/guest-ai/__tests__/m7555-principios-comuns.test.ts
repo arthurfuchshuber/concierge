@@ -1,5 +1,5 @@
 /**
- * M7.5.55 (26/12/2026) — as duas IAs pensam pelos mesmos sete princípios; listas nascidas de um caso só saíram do roteiro.
+ * M7.5.55 (26/12/2026) — as duas IAs pensam pelos mesmos oito princípios; listas nascidas de um caso só saíram do roteiro.
  * Prova o TEXTO que o modelo recebe. O comportamento só se confirma no uso real.
  */
 import { describe, expect, it } from "vitest";
@@ -13,8 +13,8 @@ const prompts = (["airbnb", "whatsapp", "guide_chat"] as const).flatMap((s) => P
 const full = buildSystemPrompt("airbnb");
 
 describe("núcleo comum", () => {
-  it("sete princípios, uma vez só, em todo canal e fase e no painel", () => {
-    expect(AI_CORE_PRINCIPLES.split("\n").filter((l) => l.startsWith("- "))).toHaveLength(7);
+  it("oito princípios, uma vez só, em todo canal e fase e no painel", () => {
+    expect(AI_CORE_PRINCIPLES.split("\n").filter((l) => l.startsWith("- "))).toHaveLength(8);
     for (const p of [...prompts, PANEL]) expect(p.split(AI_CORE_PRINCIPLES)).toHaveLength(2);
   });
   it("vem antes das regras de cada assunto", () => {

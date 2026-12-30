@@ -1,0 +1,46 @@
+/**
+ * M7.5.108 (30/12/2026) · quando investigar e quando perguntar. Prova o TEXTO que o modelo recebe (parecer do GPT); o
+ * comportamento só se confirma no uso real. Caso de origem (cenário, nunca linha do roteiro): a pessoa avisa que está sem
+ * um serviço, a busca traz um indício sem data da região e não há sinal de perigo: a resposta acolhe, diz o indício como
+ * indício, não dá alerta genérico e não devolve à pessoa o que a busca e a equipe podem verificar.
+ */
+import { describe, expect, it } from "vitest";
+import { AI_CORE_PRINCIPLES } from "@/lib/ai-principles";
+import { PRINCIPLES as PANEL } from "@/lib/assistant/principles";
+import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
+import type { StayPhase } from "@/lib/guest-ai/types";
+
+const PHASES: Array<StayPhase | undefined> = [undefined, "inquiry", "pre_stay", "in_stay", "post_checkout"];
+const prompts = (["airbnb", "whatsapp", "guide_chat"] as const).flatMap((s) => PHASES.map((phase) => buildSystemPrompt(s, undefined, { phase })));
+// o item de problemas no imóvel vale para quem tem reserva ativa (escopo da reserva)
+const stay = (["airbnb", "whatsapp", "guide_chat"] as const).flatMap((s) => (["pre_stay", "in_stay"] as const).map((phase) => buildSystemPrompt(s, undefined, { phase })));
+
+describe("M7.5.108 · princípio de condução no núcleo das duas IAs", () => {
+  it("investigar antes de perguntar, perguntar só o que decide e depende da pessoa, acolher antes", () => {
+    for (const p of [...prompts, PANEL]) {
+      expect(p).toContain("Investigue com os recursos disponíveis (contexto, fontes, busca, cadastro e dados da situação) antes de perguntar a quem conversa");
+      expect(p).toContain("Pergunte apenas o que for necessário para decidir como avançar e que dependa de informação que a pessoa possa fornecer, inclusive o que ela observa no local");
+      expect(p).toContain("Acolha a situação e compartilhe o que já sabe de relevante antes de perguntar");
+    }
+    expect(AI_CORE_PRINCIPLES.match(/Investigue com os recursos disponíveis/g)).toHaveLength(1);
+  });
+  it("não é lista de temas nem frase pronta: sem energia, luz ou água no princípio", () => {
+    const line = AI_CORE_PRINCIPLES.split("\n").find((l) => l.includes("Investigue com os recursos disponíveis"))!;
+    expect(line).not.toMatch(/energia|luz|água|vazamento|queimado/i);
+  });
+});
+
+describe("M7.5.108 · item (a) do roteiro do hóspede: segurança e evidências", () => {
+  it("sem sinal de perigo, nada de alerta genérico; indício sem data nunca é apresentado como atual", () => {
+    for (const p of stay) {
+      expect(p).toContain("Sem sinal de perigo identificado no relato, nas imagens ou nos fatos conhecidos do imóvel, não dê alertas genéricos de segurança");
+      expect(p).toContain("indício sem data ou confirmação deve ser identificado como tal, nunca apresentado como atual ou confirmado");
+    }
+  });
+  it("a contenção com sinal de perigo continua (regra do titular de 20/12 mantida)", () => {
+    for (const p of stay) {
+      expect(p).toContain("(a) Risco físico ou à saúde (vazamento forte, cheiro de queimado, faísca, gás): contenção de segurança primeiro (registro geral, disjuntor) e equipe já (answer_and_handoff, urgência high)");
+      expect(p).toContain("Risco a alguém vai na hora");
+    }
+  });
+});
