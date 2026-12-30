@@ -207,10 +207,10 @@ describe("M7.5.36 · roteiro: princípio geral, sem lista de assuntos", () => {
       for (const theme of [...THEMES, "trânsito", "maré", "praia", "trilha", "energia"]) expect(trecho.toLowerCase()).not.toContain(theme);
     }
   });
-  it("o item (a) de problemas fica no risco físico ou à saúde; falta de serviço sem perigo segue o princípio", () => {
+  it("o item (a) de problemas só trata como urgente o perigo claramente comunicado; o resto segue o princípio", () => {
     const p = buildSystemPrompt("airbnb", undefined, { phase: "in_stay" });
-    expect(p).toContain("(a) Risco físico ou à saúde (vazamento forte, cheiro de queimado, faísca, gás): contenção de segurança primeiro");
-    expect(p).toContain("falta de um serviço sem sinal de perigo segue o princípio de investigar antes de transferir");
+    expect(p).toContain("(a) Diante de perigo imediato claramente comunicado, priorize a proteção das pessoas e a contenção do dano pelo meio mais seguro, sem expor o hóspede a riscos ou atribuir a ele tarefas técnicas. Acione a equipe imediatamente, com urgência alta (answer_and_handoff, urgência high).");
+    expect(p).toContain("Quando não houver perigo claramente identificado, investigue antes de transferir.");
     expect(p).not.toContain("falta de água ou energia): contenção");
   });
   it("a autoridade não cresce: senha, dinheiro e regional seguem nas regras que já existiam", () => {

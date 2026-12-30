@@ -91,7 +91,7 @@ describe("regras do titular que a versão única não muda", () => {
       /encerrado, também no Não reembolsável: nem cancelar sem custo nem alterar/,
       /nunca calcule nem estime total, nunca some taxas/,
       /senha só retida pela janela de 24 h não é falta/,
-      /\(a\) Risco físico ou à saúde \(vazamento forte, cheiro de queimado, faísca, gás\): contenção de segurança primeiro/,
+      /\(a\) Diante de perigo imediato claramente comunicado, priorize a proteção das pessoas e a contenção do dano/,
       /Nunca mande reservar, solicitar ou conferir o anúncio, e nunca diga que a reserva está confirmada/,
       /limita só o próprio assunto, nunca a conversa/,
     ])
