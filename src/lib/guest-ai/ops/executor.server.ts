@@ -33,6 +33,7 @@ import {
   type AccessSetupRefusal,
   type AccessSetupTask,
 } from "./access-setup";
+import { todayInTZ } from "@/lib/property-timezone";
 import { addDaysIso } from "../policy/wall-clock";
 import { quotesClockTime, timeAppearsInQuote } from "./lexical";
 import { evaluateOpsSignals, isMadrugada, quotedInCurrentTurn, signalInDoubt, type DoubtfulSignal, type OpsHistoryEntry, type OpsPolicyInput } from "./policy";
@@ -408,14 +409,33 @@ export interface DeferredMaintenanceRunInput {
   decision: Pick<ModelDecision, "handoff"> & Partial<ModelDecision>;
   history: HistoryResult | null;
   phase: StayPhase;
+  timezone?: string | null;
+}
+/** Desfecho em código fechado (M7.5.107): sem ele não se sabe se o modelo não declara ou se algo recusa. */
+export type DeferredMaintenanceOutcome =
+  | "created"
+  | "already_exists"
+  | "limit"
+  | "error"
+  | `rejected:${DeferredMaintenanceRefusal | "invalid_signal" | "off" | "shadow" | "property_not_in_pilot"}`;
+export interface DeferredMaintenanceTrace {
+  tenantId: string;
+  propertyId: string;
+  conversationId: string;
+  messageId: string;
+  phase: StayPhase;
+  outcome: DeferredMaintenanceOutcome;
 }
 export interface DeferredMaintenanceRunDeps {
   env?: Env;
+  now?: () => number;
+  /** Rastro do desfecho. Padrão: `recordDeferredMaintenance`, só quando a escrita também é a padrão. */
+  record?: (i: DeferredMaintenanceTrace) => Promise<void>;
   loadState?: (turn: ValidatedTurn) => Promise<OpsState>;
   write?: DeferredMaintenanceWritePort;
 }
 export type DeferredMaintenanceRunResult =
-  | { status: "no_signal" | "off" | "shadow" | "property_not_in_pilot" }
+  | { status: "no_signal" | "invalid_signal" | "off" | "shadow" | "property_not_in_pilot" }
   | { status: "refused"; code: DeferredMaintenanceRefusal }
   | { status: "written"; result: DeferredMaintenanceWriteResult }
   | { status: "error" };
@@ -423,6 +443,15 @@ export type DeferredMaintenanceRunResult =
 async function defaultMaintenanceWrite(req: DeferredMaintenanceWriteRequest): Promise<DeferredMaintenanceWriteResult> {
   const { writeDeferredMaintenanceTask } = await import("@/lib/guest-ai-maintenance-task.server");
   return await writeDeferredMaintenanceTask(req);
+}
+
+const WRITE_OUTCOMES = { created: "created", exists: "already_exists", limit_reached: "limit" } as const;
+
+function maintenanceOutcome(r: DeferredMaintenanceRunResult): DeferredMaintenanceOutcome | null {
+  if (r.status === "no_signal") return null;
+  if (r.status === "error") return "error";
+  if (r.status === "written") return r.result.ok ? WRITE_OUTCOMES[r.result.status] : "error";
+  return `rejected:${r.status === "refused" ? r.code : r.status}`;
 }
 
 /**
@@ -434,9 +463,20 @@ export async function runDeferredMaintenance(
   input: DeferredMaintenanceRunInput,
   deps: DeferredMaintenanceRunDeps = {},
 ): Promise<DeferredMaintenanceRunResult> {
+  const result = await applyDeferredMaintenance(input, deps);
+  const outcome = maintenanceOutcome(result);
+  const record = deps.record ?? (deps.write ? null : async (i: DeferredMaintenanceTrace) => (await import("@/lib/guest-ai-maintenance-task.server")).recordDeferredMaintenance(i));
+  if (outcome && record) {
+    const { tenantId, propertyId, conversationId, messageId } = input.turn;
+    await record({ tenantId, propertyId, conversationId, messageId, phase: input.phase, outcome }).catch(() => undefined);
+  }
+  return result;
+}
+
+async function applyDeferredMaintenance(input: DeferredMaintenanceRunInput, deps: DeferredMaintenanceRunDeps): Promise<DeferredMaintenanceRunResult> {
   try {
     const signal = input.decision.deferredMaintenance;
-    if (!signal) return { status: "no_signal" };
+    if (!signal) return { status: input.decision.deferredMaintenanceInvalid ? "invalid_signal" : "no_signal" };
     const env = deps.env ?? process.env;
     const mode = opsMode(env);
     if (mode === "off") return { status: "off" };
@@ -446,6 +486,7 @@ export async function runDeferredMaintenance(
       signal,
       handoffUrgency: input.decision.handoff?.urgency ?? null,
       phase: input.phase,
+      today: input.timezone ? todayInTZ(input.timezone, new Date((deps.now ?? Date.now)())) : null,
       reservation: state.reservation,
       history: opsHistoryEntries(input.history),
     });

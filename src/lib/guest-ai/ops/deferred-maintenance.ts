@@ -6,7 +6,11 @@
  * mandar ninguém. Para o defeito não cair no esquecimento (o hóspede pode nem responder), os bastidores registram NA
  * HORA uma pendência de prioridade BAIXA no imóvel, presa ao checkout desta reserva e visível no checklist da limpeza
  * ("verificar no próximo checkout"). Nunca aciona prestador, nunca avisa a equipe com urgência, nunca fala com o
- * hóspede. O modelo só DECLARA o sinal (`deferredMaintenance`); esta política decide e a escrita é do executor.
+ * hóspede.
+ *
+ * M7.5.107 (29/12/2026): vale também para quem conta o defeito ao sair. Limpeza daquela saída ainda aberta ⇒ a pendência
+ * entra nela; já concluída ⇒ pendência de hoje (`afterCleaning`), sem reabrir a limpeza nem esperar a próxima saída.
+ * O modelo só DECLARA o sinal (`deferredMaintenance`); esta política decide e a escrita é do executor.
  */
 import type { DeferredMaintenanceSignal, HandoffUrgency } from "@/lib/guest-ai/orchestrator/contracts";
 import type { StayPhase } from "@/lib/guest-ai/types";
@@ -16,6 +20,8 @@ import type { OpsHistoryEntry } from "./policy";
 
 /** Prefixo fixo do título: identifica a pendência da IA (dedupe por reserva) sem coluna nova. */
 export const DEFERRED_MAINTENANCE_TITLE_PREFIX = "Verificar no próximo checkout: ";
+/** Pendência de quem contou na saída, com a limpeza daquela saída já concluída (M7.5.107). */
+export const DEFERRED_MAINTENANCE_NOW_PREFIX = "Verificar no imóvel: ";
 /** Teto de pendências da IA por reserva (protege contra repetição do modelo). */
 export const DEFERRED_MAINTENANCE_MAX_PER_RESERVATION = 5;
 
@@ -38,6 +44,8 @@ export interface DeferredMaintenanceTask {
   dueDate: string;
   title: string;
   description: string;
+  /** Só para quem já saiu: a pendência que vale no lugar desta se a limpeza daquela saída já foi concluída. */
+  afterCleaning?: { dueDate: string | null; title: string; description: string };
 }
 
 export type DeferredMaintenanceEvaluation =
@@ -49,6 +57,8 @@ export interface DeferredMaintenanceInput {
   /** Urgência do encaminhamento da MESMA decisão: `high` é incidente grave, nunca adiável. */
   handoffUrgency: HandoffUrgency | null;
   phase: StayPhase;
+  /** Hoje no fuso do imóvel (YYYY-MM-DD): o prazo da pendência quando a limpeza da saída já acabou. */
+  today?: string | null;
   reservation: OpsReservationState | null;
   history: readonly OpsHistoryEntry[];
 }
@@ -68,7 +78,8 @@ function currentGuestBatch(history: readonly OpsHistoryEntry[]): OpsHistoryEntry
 
 export function evaluateDeferredMaintenance(input: DeferredMaintenanceInput): DeferredMaintenanceEvaluation {
   const fail = (code: DeferredMaintenanceRefusal): DeferredMaintenanceEvaluation => ({ ok: false, code });
-  if (input.phase !== "in_stay") return fail("not_in_stay");
+  const left = input.phase === "post_checkout";
+  if (input.phase !== "in_stay" && !left) return fail("not_in_stay");
   const r = input.reservation;
   if (!r) return fail("no_reservation");
   const st = (r.status ?? "").toLowerCase();
@@ -97,6 +108,17 @@ export function evaluateDeferredMaintenance(input: DeferredMaintenanceInput): De
         "Detalhe menor relatado pelo hóspede durante a estadia e registrado pela IA de atendimento, sem acionar " +
         "prestador. Verificar na limpeza do checkout; se o hóspede pediu ajuste durante a estadia, a equipe recebe o " +
         "encaminhamento à parte.",
+      ...(left
+        ? {
+            afterCleaning: {
+              dueDate: input.today ?? null,
+              title: `${DEFERRED_MAINTENANCE_NOW_PREFIX}${label}`.slice(0, 200),
+              description:
+                "Detalhe menor relatado pelo hóspede na saída e registrado pela IA de atendimento, sem acionar prestador. " +
+                "A limpeza dessa saída já estava concluída quando ele avisou.",
+            },
+          }
+        : {}),
     },
   };
 }
