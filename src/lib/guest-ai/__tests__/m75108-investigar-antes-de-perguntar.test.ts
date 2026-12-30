@@ -36,7 +36,7 @@ describe("M7.5.108 · item (a) do roteiro do hóspede: segurança e evidências"
     for (const p of stay) {
       expect(p).toContain("Sem sinal de perigo identificado no relato, nas imagens ou nos fatos conhecidos do imóvel, não dê alertas genéricos de segurança");
       expect(p).toContain("indício sem data ou confirmação deve ser identificado como tal, nunca apresentado como atual ou confirmado");
-      expect(p).toContain("Oriente de forma proporcional ao risco identificado: dê o passo prático necessário para proteger quem está ali, um de cada vez. Recomende sair ou se afastar somente quando houver indicação concreta de perigo imediato. Na dúvida real sobre risco à segurança ou à saúde, priorize a proteção antes de continuar investigando.");
+      expect(p).toContain("Oriente de forma proporcional ao risco identificado: dê o passo prático necessário para proteger quem está ali, um de cada vez. Recomende sair ou se afastar somente quando houver indicação concreta de perigo imediato. Se houver dúvida real sobre a existência de risco à saúde ou à segurança, não presuma o perigo nem dê instruções de segurança por suposição: faça uma pergunta curta para esclarecer o risco e, quando necessário, acione a equipe. Não deixe esse esclarecimento atrasar o socorro diante de perigo já comunicado.");
     }
   });
   it("a contenção com sinal de perigo continua (regra do titular de 20/12 mantida)", () => {
