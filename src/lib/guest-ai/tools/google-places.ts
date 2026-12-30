@@ -146,7 +146,7 @@ export const searchCityPlaces: GuestTool<PlacesArgs> = {
         query: {
           type: "string",
           description:
-            "O que o hóspede procura, em poucas palavras (ex.: 'pizzaria', 'farmácia 24 horas').",
+            "O que o hóspede procura, em poucas palavras.",
         },
         category: {
           type: "string",

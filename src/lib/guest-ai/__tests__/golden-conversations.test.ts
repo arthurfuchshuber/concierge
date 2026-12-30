@@ -170,12 +170,12 @@ describe("OURO 10 · PROMPT 2 (reestruturação cognitiva, 01/12/2026)", () => {
   });
   it("incidente grave continua com contenção e equipe acionada já", () => {
     // 25/12 (regra do titular): a primeira queixa de acesso se conduz; `fechadura travada` saiu da lista de equipe já
-    expect(p).toMatch(/exposto a risco, como não conseguir sair, acione a equipe na hora/);
+    expect(p).toMatch(/Se alguém estiver exposto a risco, acione a equipe na hora/);
     expect(p).toContain("(a) Diante de perigo imediato claramente comunicado, priorize a proteção das pessoas e a contenção do dano pelo meio mais seguro, sem expor o hóspede a riscos ou atribuir a ele tarefas técnicas. Acione a equipe imediatamente, com urgência alta (answer_and_handoff, urgência high).");
   });
   it("desculpas só com critério (persona)", () => {
     expect(p).toMatch(/item que funciona normalmente não pedem desculpa/);
-    expect(p).toMatch(/barulho de vizinho de madrugada, falta de água ou de luz, falha de limpeza na entrada/);
+    expect(p).toMatch(/Desculpa sincera fica para falha material real que afeta o descanso/);
   });
   it("conduz sozinha: complexidade ou insistência não é motivo para chamar a equipe", () => {
     expect(p).toMatch(/complexidade, insistência ou pedido para falar com alguém não são motivo para chamar a equipe/);

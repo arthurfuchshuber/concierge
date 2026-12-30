@@ -229,9 +229,9 @@ describe("poda de tom", () => {
     expect(all).not.toMatch(/hóspede ilustre/);
     expect(all).toMatch(/short_by_default: Concisão proporcional obrigatória: a mensagem tem o tamanho do que a pessoa precisa agora, e fala curta recebe resposta curta/);
     expect(all).toMatch(/no_unsolicited_sales_pitch: Responde ao que foi perguntado e acrescenta só o que muda a decisão/);
-    expect(all).toMatch(/boutique_host: .*será um imenso prazer/);
-    expect(all).toMatch(/no_support_catchphrases: .*conte comigo.*fico no aguardo/);
-    expect(all).toMatch(/no_cacophony: .*a acomodação acomoda/);
+    expect(all).toMatch(/boutique_host: .*Nada de bajulação nem adjetivo vazio/);
+    expect(all).toMatch(/no_support_catchphrases: .*nem fórmula que só oferece ajuda ou avisa que fica esperando/);
+    expect(all).toMatch(/no_cacophony: .*Evita repetir a mesma raiz no mesmo período/);
   });
   it("prompt da consulta: estritamente o que foi perguntado", () => {
     const s = buildSystemPrompt("airbnb", GUEST_PERSONA, { phase: "inquiry" });

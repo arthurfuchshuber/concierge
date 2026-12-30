@@ -168,7 +168,7 @@ describe("2 · cenário Murilo (o que o modelo recebe)", () => {
     expect(sys).toMatch(
       /de uso comum entre os hóspedes do local quando a natureza é compartilhada ou multiplas_unidades, salvo privativa_declarada/,
     );
-    expect(sys).toMatch(/nada de cadastro, sistema, registros/);
+    expect(sys).toMatch(/nada que fale de cadastro, sistema ou registros/);
   });
 
   it("'não tenho a confirmação no cadastro' e variações voltam como nova tentativa; frases legítimas não", () => {
@@ -245,7 +245,7 @@ describe("3 · venda consultiva por comodidade", () => {
     const sys = buildSystemPrompt("airbnb");
     expect(sys).toMatch(/uma comodidade que ele não tem ou não tem do jeito pedido/);
     expect(sys).toMatch(/com os dados dela que a consulta devolveu/);
-    expect(queryPortfolio.spec.description).toMatch(/piscina só para o grupo/);
+    expect(queryPortfolio.spec.description).toMatch(/uma comodidade que ele não tem ou não tem do jeito pedido/);
   });
 });
 

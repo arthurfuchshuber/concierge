@@ -48,9 +48,9 @@ describe.each(SURFACES)("M7.5.106 (%s)", (surface) => {
   });
 
   it("chave não volta como intervenção física genérica; o acesso que depende da equipe continua", () => {
-    expect(p).toMatch(/presença física \(reparo, enxoval, levar ou buscar algo no local\)/);
+    expect(p).toMatch(/O que exige presença física é feito pela equipe da casa/);
     expect(p).not.toMatch(/presença física \([^)]*chaves/);
-    expect(p).toMatch(/Acesso que depende de ação da equipe \(portão remoto, chaves\)/);
+    expect(p).toMatch(/Acesso que depende de ação da equipe: diga em primeira pessoa/);
   });
 
   it("o que é da equipe continua da equipe", () => {
@@ -63,7 +63,7 @@ describe.each(SURFACES)("M7.5.106 (%s)", (surface) => {
     expect(p).toMatch(/Entrada antecipada:[^\n]*o pedido vai à equipe/);
     expect(p).toMatch(/Saída tardia: a resposta é não/);
     expect(p).toMatch(
-      /Acesso que depende de ação da equipe \(portão remoto, chaves\)[^\n]*urgência alta/,
+      /Acesso que depende de ação da equipe: [^\n]*urgência alta/,
     );
   });
 });

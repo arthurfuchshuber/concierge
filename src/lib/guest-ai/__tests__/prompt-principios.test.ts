@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-30.2");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-29.1");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-30.3");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-30.1");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -71,7 +71,7 @@ describe("Pilar 2 · silêncio e anti-chatter (travas em código; princípio no 
   it("padrão é responder; silêncio só quando nada resta a dizer; nunca silenciar pergunta, problema ou emergência", () => {
     has(
       /Seu padrão é responder/,
-      /Qualquer pergunta, inclusive 'tudo bem\?', pede resposta/,
+      /Qualquer pergunta, mesmo a de simples cortesia, pede resposta/,
       /só cabe quando nada mais é devido à pessoa/, /Satisfação não pede tréplica/,
       /Com reserva confirmada, quem só se apresenta, agradece, confirma ou conta algo também não espera resposta/,
       /Pergunta, pedido, problema, emergência, mudança na reserva ou pendência ainda aberta ou só em parte respondida, nunca/,
@@ -128,7 +128,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
   });
   it("madrugada, véspera e previsões", () => {
     has(
-      /'nesta madrugada', nunca 'amanhã'/,
+      /à noite da data de entrada: fale dela como parte dessa noite, nunca como o dia seguinte/,
       /diária de véspera/,
       /agradeça em uma frase e pare/,
       /declare-a em guestEtas com o horário de chegada ao imóvel \(não o do voo\)/,
@@ -165,7 +165,7 @@ describe("princípios de conversa", () => {
     has(
       /nunca invente horários, distâncias, tempos de deslocamento \(o tempo vem da consulta de trajeto\), prazos, decisões, comodidades ou fatos sobre a equipe \(expediente, escala, motivo de uma demora\)/,
       /Comodidade, serviço ou instalação só se afirma se declarada, e também não se nega sem fonte/,
-      /padrões locais como voltagem e plugue/,
+      /padrões técnicos locais/,
       /abra pela resposta objetiva/,
       /próximo passo só quando a pessoa está de fato executando, decidindo ou travada/,
       /Pergunte só o indispensável/,
@@ -185,7 +185,7 @@ describe("princípios de conversa", () => {
     has(/Quem escreve pode não ser o titular/, /speakerName/, /Nome declarado não prova identidade nem autorização/, /tempo verbal pelo ctx:agora/);
   });
   it("marcos, acesso e chegada", () => {
-    has(/hospitalityMilestone checkin_confirmed/, /milestoneQuote leva o trecho literal do hóspede/, /Chegou não é entrou/, /o relógio nunca é evidência/, /'Posso entrar agora\?' pede sim ou não/, /Guia digital só é citado se a conta o enviou/);
+    has(/hospitalityMilestone checkin_confirmed/, /milestoneQuote leva o trecho literal do hóspede/, /Chegou não é entrou/, /o relógio nunca é evidência/, /Pergunta sobre poder entrar naquele momento pede sim ou não/, /Guia digital só é citado se a conta o enviou/);
   });
   it("contexto: cinco fontes, documento vivo com limites, dados internos não citados", () => {
     has(/Fontes da verdade, cada uma soberana no seu assunto/, /nunca em senhas, liberação de credenciais, valores, horários oficiais ou exceções/, /groundedOn/, /nunca citadas a ele/, /ctx:operacao_interna .* é só para você/, /Ao hóspede, nada de danos, custos/, /<ja_enviadas_apos_a_atual> é o que o hóspede já recebeu/);
@@ -270,7 +270,7 @@ describe("Investigação e ferramentas (02/12/2026)", () => {
       const p = buildSystemPrompt(s);
       for (const re of [
         /Se uma consulta muda a resposta, consulte/,
-        /Combine as fontes quando o caso pede/,
+        /Combine as fontes quando a decisão da pessoa depende de mais de uma/,
         /Há até duas rodadas de consultas por resposta/,
         /deixe a segunda para o que depende do primeiro resultado/,
         /Busca na web \(search_web\)/,
