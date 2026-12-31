@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-31T14:24:49.796Z";
+export const GENERATED_AT = "2026-12-31T17:01:03.913Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7699,6 +7699,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-incidents/problem-transfer.server.ts",
     "audience": [],
     "content_hash": "8fec52d9b36c9059fe1c300bc2182014"
+  },
+  {
+    "doc_key": "rule:PROBLEM_FIRST",
+    "kind": "rule",
+    "title": "Regra — PROBLEM_FIRST",
+    "content": "Titular, 31/12/2026: o problema de agora abre a resposta, e quem pode ficar sem contato não recebe um bloco de tudo. Uma definição, nos dois roteiros do hóspede.",
+    "source_path": "src/lib/ai-principles.ts",
+    "audience": [],
+    "content_hash": "3943aab65a6f23df15e1889a05c6f886"
   },
   {
     "doc_key": "rule:PROBLEM_NEEDS_TEAM",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSystemPrompt, principlesPromptEnabled } from "@/lib/guest-ai/system-prompt";
 import { HOUSE_RULES, PRINCIPLE_PROMPT_SECTIONS } from "@/lib/guest-ai/system-prompt-principles";
-import { AI_CORE_PRINCIPLES, PROBLEM_NEEDS_TEAM } from "@/lib/ai-principles";
+import { AI_CORE_PRINCIPLES, PROBLEM_FIRST, PROBLEM_NEEDS_TEAM } from "@/lib/ai-principles";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 
 const repeatedSentences = (prompt: string) => {
@@ -68,5 +68,15 @@ describe("roteiro por princípios (E2)", () => {
     expect(repeatedSentences(next())).toEqual([]);
     expect(Math.max(...PRINCIPLE_PROMPT_SECTIONS.flatMap(([, t]) => t.split("\n")).map((l) => l.length))).toBeLessThanOrEqual(1_400);
     expect(HOUSE_RULES.length).toBeGreaterThan(5_000);
+  });
+});
+
+describe("o problema de agora abre a resposta (31/12)", () => {
+  it("está nos dois roteiros, uma vez, e substitui a exceção antiga", () => {
+    for (const principles of [false, true]) {
+      const prompt = buildSystemPrompt("airbnb", undefined, { principles });
+      expect(prompt.split(PROBLEM_FIRST)).toHaveLength(2);
+      expect(prompt).not.toContain("vai ficar sem contato");
+    }
   });
 });
