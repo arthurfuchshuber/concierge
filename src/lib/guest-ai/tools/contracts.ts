@@ -148,7 +148,7 @@ export type MapsHttp = (
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
 /** Provedores externos além do Google Maps (Etapa 3, 08/11/2026). */
-export type ExternalProvider = "open_meteo" | "aviationstack" | "firecrawl";
+export type ExternalProvider = "open_meteo" | "aviationstack" | "firecrawl" | "google_search";
 
 /**
  * Transporte HTTP injetável dos provedores externos (produção: `external-http.server.ts`, com cache curto,

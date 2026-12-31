@@ -12,12 +12,14 @@
  *    se chamada, responde `indisponivel` (sem quebrar o turno);
  *  - todo pedido carrega o `signal` (o executor corta em 6 s).
  */
+import { googleSearchKey } from "./google-search";
 import type { ExternalHttp, ExternalProvider, ToolAvailability } from "./contracts";
 
 const BASE: Record<ExternalProvider, () => string> = {
   open_meteo: () => "https://api.open-meteo.com",
   aviationstack: () => process.env["AVIATIONSTACK_BASE_URL"] || "https://api.aviationstack.com",
   firecrawl: () => "https://connector-gateway.lovable.dev/firecrawl",
+  google_search: () => "https://generativelanguage.googleapis.com",
 };
 export const EXTERNAL_CACHE_TTL_MS: Record<ExternalProvider, number> = {
   // 10/11/2026: previsão muda devagar (60 min); status de voo muda mais rápido, mas 10 min evita consultas repetidas
@@ -25,6 +27,7 @@ export const EXTERNAL_CACHE_TTL_MS: Record<ExternalProvider, number> = {
   aviationstack: 10 * 60_000,
   // busca web: 15 min (trânsito e notícias mudam; repetir a mesma consulta em minutos não traz nada novo)
   firecrawl: 15 * 60_000,
+  google_search: 15 * 60_000,
 };
 const CACHE_MAX = 200;
 export const BREAKER_FAILURES = 3;
@@ -44,7 +47,7 @@ function firecrawlHeaders(): Record<string, string> | null {
 }
 
 export function externalToolAvailability(): ToolAvailability {
-  return { weather: true, flights: aviationKey() !== null, webSearch: firecrawlHeaders() !== null };
+  return { weather: true, flights: aviationKey() !== null, webSearch: firecrawlHeaders() !== null || googleSearchKey() !== null };
 }
 
 export class ExternalUnavailable extends Error {
@@ -83,6 +86,11 @@ export function createExternalHttp(opts: { fetch?: Fetch; now?: () => number } =
       const h = firecrawlHeaders();
       if (!h) throw new ExternalUnavailable("config_missing");
       headers = h;
+    }
+    if (provider === "google_search") {
+      const k = googleSearchKey();
+      if (!k) throw new ExternalUnavailable("config_missing");
+      headers = { "x-goog-api-key": k, "Content-Type": "application/json" };
     }
     const fail = () => {
       const fails = b.fails + 1;
