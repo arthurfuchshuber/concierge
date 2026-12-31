@@ -16,7 +16,6 @@ import {
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
-import { hasSacJargon } from "@/lib/guest-ai/validation/commitment-text";
 import { parseDecision } from "@/lib/guest-ai/orchestrator/decision";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import { queryPortfolio } from "@/lib/guest-ai/tools/portfolio-search";
@@ -161,21 +160,6 @@ describe("2 · cenário Murilo (o que o modelo recebe)", () => {
     expect(user).not.toContain("Ataláia");
   });
 
-  it("'não tenho a confirmação no cadastro' e variações voltam como nova tentativa; frases legítimas não", () => {
-    for (const t of [
-      "O interior é exclusivo, mas não tenho a confirmação no cadastro se a piscina é compartilhada.",
-      "Isso não consta no nosso sistema.",
-      "Vou verificar nos registros.",
-      "Nos meus registros não aparece garagem.",
-    ])
-      expect(hasSacJargon(t), t).toBe(true);
-    for (const t of [
-      "A piscina e a área externa são de uso comum entre os studios do local; o apartamento é só seu.",
-      "O sistema de aquecimento é a gás.",
-      "Fico feliz em confirmar: tem ar-condicionado.",
-    ])
-      expect(hasSacJargon(t), t).toBe(false);
-  });
 });
 
 describe("3 · venda consultiva por comodidade", () => {

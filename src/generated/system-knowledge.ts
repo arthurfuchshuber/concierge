@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-31T21:31:33.057Z";
+export const GENERATED_AT = "2026-12-31T21:36:32.101Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3487,15 +3487,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/admin-pages/CompanySection.tsx",
     "audience": [],
     "content_hash": "de8cbd18019110c37e9dda9ad01a80f5"
-  },
-  {
-    "doc_key": "rule:EMPTY_FLATTERY",
-    "kind": "rule",
-    "title": "Regra — EMPTY_FLATTERY",
-    "content": "BAJULAÇÃO VAZIA (04/12/2026, diretiva do titular, caso Marcelo: \"Será um prazer receber você e sua família\",\n\"Será uma alegria receber você e sua família para essa data tão especial!\"). Rede de segurança em código da poda de\ntom: uma nova tentativa. Só expressões cerimoniosas inequívocas; elogio com fato (\"fica a 300 m da praia\") não casa.",
-    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
-    "audience": [],
-    "content_hash": "1e67c624a6a9d6ba9d45761c95ccc5e7"
   },
   {
     "doc_key": "rule:enableGuestPush",
@@ -9553,15 +9544,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/cover-continuity.server.ts",
     "audience": [],
     "content_hash": "f56938f9920946200767da2d621b6cd2"
-  },
-  {
-    "doc_key": "rule:SAC_JARGON",
-    "kind": "rule",
-    "title": "Regra — SAC_JARGON",
-    "content": "Jargão de atendimento terceirizado (15/11/2026): protocolo, chamado número tal, solicitação registrada/encaminhada,\ntransferência para suporte. É o que o prompt proíbe; a regra só pega termos inequívocos (nunca a verificação\ninterna sóbria com a equipe, que é permitida em pedidos de exceção).",
-    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
-    "audience": [],
-    "content_hash": "9ae8f78fbbda103f9fcb46b2ceb72039"
   },
   {
     "doc_key": "rule:safeEqual",
@@ -16951,15 +16933,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/ThemeToggle.tsx",
     "audience": [],
     "content_hash": "1b44633a41a3c4f87b940271ef69d1e6"
-  },
-  {
-    "doc_key": "rule:THIRD_PERSON_HOST",
-    "kind": "rule",
-    "title": "Regra — THIRD_PERSON_HOST",
-    "content": "ANFITRIÃO EM TERCEIRA PESSOA (06/12/2026, diretiva do titular, caso Pedro · Studio 102: \"aguardando a confirmação do\nanfitrião aqui pela plataforma. Assim que ele aceitar...\"). A IA é a voz da hospedagem: o anfitrião/proprietário\nnunca aparece como um terceiro que decide; bastidores só como \"nossa equipe interna\" / \"nossa equipe\".",
-    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
-    "audience": [],
-    "content_hash": "5d7704887f874741b9b1e9fa9c00e76f"
   },
   {
     "doc_key": "rule:timeToMinutes",

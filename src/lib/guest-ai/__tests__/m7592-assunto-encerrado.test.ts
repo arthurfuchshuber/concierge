@@ -83,7 +83,7 @@ describe("a baixa chega enquanto a IA escreve", () => {
   });
 
   it("a resposta da releitura precisa de um acerto ⇒ a IA corrige sabendo que o assunto acabou", async () => {
-    const a = await run([hold(), answers({ caseRelation: "no_open_case", reply: "Será um prazer!" }), answers({ caseRelation: "no_open_case" })], [[incident()], []], [{}, { i1: "ia" }]);
+    const a = await run([hold(), answers({ caseRelation: "no_open_case", reply: "Voces podem aproveitar a area externa a vontade durante toda a estadia, sem precisar de reserva nem de nenhum combinado antes." }), answers({ caseRelation: "no_open_case" })], [[incident()], []], [{}, { i1: "ia" }]);
     expect(a.last).toMatchObject({ text: REPLY, handoffNeeded: false });
     expect(a.prompt(2)).toContain("foi encerrada agora");
   });
@@ -190,7 +190,7 @@ describe("peças", () => {
     const text = (retryNote: string) => buildSystemPrompt("airbnb", { retryNote });
     expect(text("assunto_encerrado:ia")).toContain("a leitura da conversa mostrou que o problema acabou");
     expect(text("assunto_encerrado:ia")).not.toContain("## Correção desta tentativa");
-    expect(text("assunto_encerrado:equipe, semantic_block text_empty_flattery")).toContain("bajulação");
+    expect(text("assunto_encerrado:equipe, semantic_block text_missing_accents")).toContain("acent");
   });
 
   it("a leitura do banco diz só o que está encerrado agora; erro ou demora ⇒ nada muda", async () => {

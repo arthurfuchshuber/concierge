@@ -108,10 +108,8 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   monetary_unauthorized: "citou valor, soma, total, conversão ou isenção que não está nas frases de ctx:valores_autorizados: use só a frase literal ou diga que o valor se confirma no anúncio",
   text_credential_unnamed: `entregou acesso sem dizer o que ele abre, e há mais de uma credencial liberada: diga na frase do ${CREDENTIAL_MARKER} o que ela abre, com o nome que está em ctx:liberacao_credenciais (se a pessoa pediu tudo, nomeie todas), e mantenha a entrega e o marcador`,
   text_credential_not_registered: `anunciou a entrega de uma credencial que não está cadastrada neste imóvel (veja credenciais_liberadas em ctx:liberacao_credenciais): tire essa entrega e o ${CREDENTIAL_MARKER} dela, nunca invente o dado, mantenha o que a mensagem responde de outros assuntos, diga que passa o dado por aqui assim que o tiver e leve o pedido em handoff.question, com information_followup em commitments e commitmentKinds`,
-  text_empty_flattery: "usou bajulação ou adjetivo vazio; seja profissional e acolhedora",
   text_booking_confirmed_on_pending_request: "disse que a reserva está confirmada, mas o pedido ainda não foi aceito",
   credential_decision_inconsistent: "declarou a entrega de um jeito que não fecha com a frase: cada item de credentialDecision precisa do seu espaço [[valor:...]], uma vez, e cada espaço do seu item (se o hóspede precisa do dado, mantenha a entrega e acerte os espaços)",
-  text_third_person_host: "referenciou o anfitrião ou proprietário em terceira pessoa: fale pela casa em primeira pessoa",
   text_extension_repeated: "sugeriu de novo a extensão da estadia, já sugerida nesta conversa",
   text_denies_portfolio: "pode ter soado como negar outra acomodação para reservar, sem fonte ou havendo alternativa no contexto",
   // M7.1 F1 (15/12/2026, caso Rogério/Studio 3): a alternativa só vale com fonte; a fonte pode ser a própria consulta
@@ -122,7 +120,6 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   text_asks_known_dates: "pediu datas ou número de pessoas que a consulta já informa",
   text_calendar_collision: "sugeriu reservar, selecionar ou estender uma noite ocupada",
   text_late_arrival_relay: "disse que vai verificar internamente ou com a equipe uma chegada tardia em imóvel de acesso autônomo: oriente a chegada você mesma, sem encaminhar",
-  text_sac_jargon: "usou jargão de atendimento ou de sistema, falando de processos internos ou da falta de um dado em vez de falar da casa: fale como a anfitriã, em primeira pessoa, com o fato ou o passo real",
   text_missing_accents: "saiu sem acentuação: escreva com a ortografia completa",
   // M7.5.89: outra leitura discorda da transferência; ela só avisa, quem conclui é a IA
   [PROBLEM_STILL_OPEN_NOTE]:

@@ -51,7 +51,7 @@ describe("transferência só por problema relatado", () => {
 
 const REQ = { surface: "guide_chat" as const, conversationId: "c1", messageId: "m1", expectedOwnerId: "t1" };
 /** A 1ª resposta cai por outro motivo (jeito de falar) e a nova tentativa já ia acontecer. */
-const REFUSED = "A água sai fria ou não sai? Agradecemos o seu contato e estamos à disposição.";
+const REFUSED = "A agua sai fria ou nao sai? Enquanto isso voces podem me contar em qual chuveiro isso acontece e desde quando comecou a acontecer.";
 
 async function run(outputs: ProviderOutcome[], reading: (() => NeedsPerson | null) | undefined) {
   const notes: boolean[] = [];

@@ -1227,3 +1227,5 @@ Teste: `__tests__/m75107-defeito-na-saida.test.ts`.
 - O roteiro não cresceu: a frase nova foi paga com cortes no mesmo parágrafo.
 ## M7.5.108 · investigar antes de perguntar (30/12/2026)
 Princípio de condução no núcleo comum `src/lib/ai-principles.ts` (oito princípios, lido pelas duas IAs) e parágrafo "Alerta de segurança e evidência" ao lado do item (a) de problemas no imóvel: sem sinal de perigo, sem alerta genérico; indício sem data nunca é apresentado como atual. Não é lista de temas nem frase pronta. A contenção com sinal de perigo (item (a)) não mudou. Prova só o texto; o comportamento se confirma no uso real. Teste: `__tests__/m75108-investigar-antes-de-perguntar.test.ts`.
+
+- 31/12/2026: saíram as redes de estilo por lista de palavras (jargão de SAC, bajulação, anfitrião em terceira pessoa), a pedido do titular ("tudo que engessa"). O roteiro ensina esses pontos; não recriar a lista.

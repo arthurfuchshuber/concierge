@@ -15,7 +15,7 @@ import { fakeProvider, okJson } from "./helpers/turn-provider";
 const calendar = { status: "available", propertyId: "p1", occupiedRanges: [], sameDayTurnovers: [], stay: null, mentionedDates: [], today: "2026-11-03", windowStart: "2026-11-03", windowEnd: "2027-01-03", alternatives: null } as never;
 /** Caso real (26/12, Studio 104): "acima" quer dizer o prédio, não outra unidade para reservar. */
 const ACIMA = "Fique tranquilo, não há outro apartamento em cima do seu.";
-const VARIOS = "Não há outro apartamento em cima do seu. Se precisar, fale com o anfitrião. Agradecemos o seu contato e estamos à disposição.";
+const VARIOS = "Nao ha outro apartamento em cima do seu. Voces podem aproveitar a area externa a vontade durante toda a estadia, sem precisar de reserva nem de nenhum combinado antes.";
 const BOA = "O check-in começa às 15h, no horário do imóvel.";
 const AUTORIDADE = "Seu late checkout está confirmado até as 18h. Não há outro apartamento em cima do seu.";
 
