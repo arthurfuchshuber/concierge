@@ -163,7 +163,8 @@ export async function instructionScopeWarning(
 }
 
 export interface RegionalReading {
-  state: "active" | "ended";
+  /** `building`: fato de agora que vale para o prédio todo (só pela fala da equipe). */
+  state: "active" | "ended" | "building";
   /** Posição (a partir de 0) da situação já marcada de que se trata; null = outra. */
   marked: number | null;
   kind: string;
@@ -194,7 +195,7 @@ const REGIONAL_ANSWER = [
   "marcada = número da situação já marcada de que se trata, ou null se for outra.",
   `Quando ativa, dê o tipo em poucas palavras, nomeando o que aconteceu; os bairros atingidos, só se estiverem afirmados (senão null); e um texto de até ${REGIONAL_AUTO_TEXT_CHARS} caracteres para a IA reaproveitar com outros hóspedes da mesma cidade, sem nomes de pessoas nem do imóvel.`,
   "Em qualquer dúvida, estado = nenhuma.",
-  'Responda só em JSON: {"estado": "ativa"|"encerrada"|"nenhuma", "marcada": número ou null, "kind": "…", "neighborhoods": "…" ou null, "ai_text": "…"}.',
+  'Responda só em JSON: {"estado": "ativa"|"encerrada"|"predio"|"nenhuma", "marcada": número ou null, "kind": "…", "neighborhoods": "…" ou null, "ai_text": "…"}.',
 ];
 
 function markedLines(marked: RegionalContext["marked"]): string {
@@ -210,7 +211,7 @@ function wholeSentences(value: string, max: number): string {
   return last ? value.slice(0, last.index + 1) : "";
 }
 
-async function readRegional(i: RegionalContext, system: string[], evidence: string, llm: Llm): Promise<RegionalReading | null> {
+async function readRegional(i: RegionalContext, system: string[], evidence: string, llm: Llm, building = false): Promise<RegionalReading | null> {
   const user = [`Cidade do imóvel: ${i.city}`, markedLines(i.marked), `O que o hóspede relatou: """${i.guestContext.slice(0, 800)}"""`, evidence].join("\n");
   const r = await llm(
     [
@@ -226,11 +227,12 @@ async function readRegional(i: RegionalContext, system: string[], evidence: stri
   const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   // encerrar só vale para uma situação marcada e apontada
   if (j.estado === "encerrada") return marked === null ? null : { state: "ended", marked, kind: "", aiText: "", neighborhoods: null };
-  if (j.estado !== "ativa") return null;
+  if (j.estado !== "ativa" && !(building && j.estado === "predio")) return null;
   const kind = text(j.kind, 80);
   // nunca corta frase no meio: o que não couber sai por frases inteiras; sem nenhuma que caiba, não marca
   const aiText = wholeSentences(text(j.ai_text, 2_000), REGIONAL_AUTO_TEXT_CHARS);
   if (!kind || !aiText) return null;
+  if (j.estado === "predio") return { state: "building", marked: null, kind, aiText, neighborhoods: null };
   return { state: "active", marked, kind: kind.charAt(0).toUpperCase() + kind.slice(1), aiText, neighborhoods: text(j.neighborhoods, 200) || null };
 }
 
@@ -242,8 +244,9 @@ export async function classifyRegional(i: RegionalContext & { teamText: string }
       REGIONAL_SCOPE,
       "estado = ativa só quando a fala afirma que a situação é da região e está acontecendo.",
       "estado = encerrada só quando a fala afirma que uma das situações marcadas já terminou. Previsão, expectativa, silêncio ou mudança de assunto não encerram.",
+      "estado = predio quando a fala informa um fato de agora que vale para o prédio todo (área, equipamento ou serviço comum às unidades), inclusive que voltou ao normal. O que é de uma acomodação só não é do prédio. Nesse caso, o kind nomeia o assunto e o ai_text diz o fato como a equipe o afirmou, sem nomes, unidades, senhas, códigos nem telefones.",
     ];
-    return await readRegional(i, system, `Fala da equipe: """${i.teamText.slice(0, 800)}"""`, deps.llm ?? defaultLlm);
+    return await readRegional(i, system, `Fala da equipe: """${i.teamText.slice(0, 800)}"""`, deps.llm ?? defaultLlm, true);
   } catch {
     return null;
   }

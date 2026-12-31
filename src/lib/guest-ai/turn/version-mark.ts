@@ -4,6 +4,7 @@
  * Cada turno leva um código curto no rastro da geração; o que o código significa fica UMA vez em `ai_system_events`
  * (`guest-ai-version.server.ts`). Aqui só há leitura de constantes e de chaves: nenhum dado de conversa, nenhum segredo.
  */
+import { buildingFactsEnabled } from "@/lib/guest-ai/building-facts";
 import { PROMPT_VERSION, PROMPT_VERSION_V7 } from "@/lib/guest-ai/composer";
 import { GUEST_AI_FALLBACK_MODELS } from "@/lib/ai-core/catalog";
 import { appBuild, shortHash } from "@/lib/ai-core/version";
@@ -29,6 +30,7 @@ export const BEHAVIOR_KEYS = [
   "GUEST_AI_GROUPED_SHEET",
   "GUEST_AI_PRINCIPLES_PROMPT",
   "GUEST_AI_COMPACT_SHEET",
+  "GUEST_AI_BUILDING_FACTS",
   "GUEST_AI_CREDENTIAL_DECISION",
   "GUEST_AI_INTERPRETATION",
   "GUEST_AI_CREDENTIAL_RESUME",
@@ -109,6 +111,7 @@ export async function guestAiVersion(env: Env = process.env): Promise<GuestAiVer
   keys["GUEST_AI_GROUPED_SHEET"] = groupedSheetEnabled(env) ? "on" : "off";
   keys["GUEST_AI_PRINCIPLES_PROMPT"] = principlesPromptEnabled(env) ? "on" : "off";
   keys["GUEST_AI_COMPACT_SHEET"] = compactSheetEnabled(env) ? "on" : "off";
+  keys["GUEST_AI_BUILDING_FACTS"] = buildingFactsEnabled(env) ? "on" : "off";
   const code = await shortHash(JSON.stringify([fixed.prompt, fixed.contract, model, fallbackModel, keys]));
   return { code, build: appBuild(), ...fixed, model, fallbackModel, keys };
 }
