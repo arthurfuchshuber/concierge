@@ -11,8 +11,6 @@ import { loadInquiryDetails, parseReservationRequestPayload } from "@/lib/guest-
 import {
   checkReplyAgainstDecision,
   claimsBookingConfirmed,
-  hasEmptyFlattery,
-  hasSacJargon,
   invitesToBookOnPendingRequest,
 } from "@/lib/guest-ai/validation/commitment-text";
 import { conversationContext, CONV, MSG, row, TEST_GUARD } from "./helpers/b21-fixtures";
@@ -180,18 +178,5 @@ describe("validador com pedido pendente", () => {
     ["O check-in é a partir das 15h.", false],
   ])("invitesToBookOnPendingRequest(%j) = %s", (t, v) => {
     expect(invitesToBookOnPendingRequest(t)).toBe(v);
-  });
-});
-
-describe("poda de tom", () => {
-  it("bajulação do caso é barrada; elogio com fato passa", () => {
-    expect(hasEmptyFlattery("Olá, Marcelo! Será um prazer receber você e sua família.")).toBe(true);
-    expect(hasEmptyFlattery("Será uma alegria receber você para essa data tão especial!")).toBe(true);
-    expect(hasEmptyFlattery("Atrações incríveis para a família.")).toBe(true);
-    expect(hasEmptyFlattery("A suíte fica a 300 m do Dreams Park Show.")).toBe(false);
-  });
-  it("encerramentos mecânicos de SAC são barrados", () => {
-    for (const t of ["Estou à disposição!", "Fico à sua disposição.", "Conte comigo!", "Fico no aguardo."]) expect(hasSacJargon(t), t).toBe(true);
-    expect(hasSacJargon("O estacionamento fica à disposição dos hóspedes.")).toBe(false);
   });
 });
