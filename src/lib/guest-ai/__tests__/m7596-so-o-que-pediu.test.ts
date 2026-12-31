@@ -60,8 +60,9 @@ describe("M7.5.98: os bastidores na fala com o hóspede", () => {
 
   it("o roteiro e a persona não mandam mais citar a equipe ao hóspede", () => {
     const p = buildSystemPrompt("airbnb");
-    expect(p).toMatch(/verifica internamente e retorna quando possível, sem prazo/);
-    expect(p).toMatch(/retorna o quanto antes; fora dele, diga uma vez, sem ênfase/);
+    // titular, 31/12: não anuncia verificação nem retorno (substitui o "verifica internamente e retorna" de 27/12)
+    expect(p).toMatch(/Não anuncie que vai verificar, consultar ou retornar depois/);
+    expect(p).not.toMatch(/verifica internamente e retorna|retorna o quanto antes/);
     expect(p).not.toMatch(/verificar esse ponto com a equipe|a equipe voltará a ele|validação da nossa equipe interna|alinhando com a nossa equipe/);
   });
 
