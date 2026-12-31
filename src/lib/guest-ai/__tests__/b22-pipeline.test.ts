@@ -149,7 +149,8 @@ describe("B2.2 · pipeline completo isolado: fontes → projeções → normaliz
     expect(SECRET_SCRUBBER.scan("7351", { previous: "A senha do cofre é" }).status).toBe("ambiguous");
     const r = composeTurnPrompt({ context: ctx(), history: h }, { guard: SECRET_SCRUBBER });
     expect(r.kind).toBe("prompt");
-    expect(JSON.stringify(r)).not.toContain("7351");
+    // só o que vai ao modelo: as métricas trazem contagens de caracteres, que podem conter os mesmos dígitos
+    expect(JSON.stringify((r as { prompt: unknown }).prompt)).not.toContain("7351");
   });
 });
 
