@@ -150,7 +150,7 @@ describe("transporte: chave fora do caminho devolvido, cache curto e disjuntor",
   });
 
   it("prazos de cache (10/11/2026): clima 60 min, voos 10 min", () => {
-    expect(EXTERNAL_CACHE_TTL_MS).toEqual({ open_meteo: 60 * 60_000, aviationstack: 10 * 60_000, firecrawl: 15 * 60_000 });
+    expect(EXTERNAL_CACHE_TTL_MS).toEqual({ open_meteo: 60 * 60_000, aviationstack: 10 * 60_000, firecrawl: 15 * 60_000, google_search: 15 * 60_000 });
   });
 
   it("cache do clima: 59 min ainda no cache; depois de 60 min vai à rede de novo", async () => {

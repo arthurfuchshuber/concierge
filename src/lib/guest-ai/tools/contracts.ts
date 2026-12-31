@@ -16,6 +16,7 @@
  *    estimativa em trânsito normal, nunca compromisso de horário; antes: tempo só se o hóspede insistir, e o
  *    sistema não tem como estimá-lo com segurança).
  */
+import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import type { LlmToolSpec } from "@/lib/guest-ai/llm/contracts";
 import type { PortfolioFunnel } from "@/lib/guest-ai/portfolio-funnel";
 import type { UnitHandleTableLike } from "@/lib/guest-ai/orchestrator/contracts";
@@ -148,7 +149,7 @@ export type MapsHttp = (
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
 /** Provedores externos além do Google Maps (Etapa 3, 08/11/2026). */
-export type ExternalProvider = "open_meteo" | "aviationstack" | "firecrawl";
+export type ExternalProvider = "open_meteo" | "aviationstack" | "firecrawl" | "google_search";
 
 /**
  * Transporte HTTP injetável dos provedores externos (produção: `external-http.server.ts`, com cache curto,
@@ -158,7 +159,7 @@ export type ExternalHttp = (
   provider: ExternalProvider,
   path: string,
   /** `body` presente ⇒ POST com JSON (busca web); ausente ⇒ GET. */
-  init: { signal: AbortSignal; body?: string; /** M7.5.36B: ignora o cache desta consulta (a pessoa retomou o assunto). */ fresh?: boolean },
+  init: { signal: AbortSignal; body?: string; /** M7.5.36B: ignora o cache desta consulta (a pessoa retomou o assunto). */ fresh?: boolean; /** Obrigatório em `google_search` (chamada a um modelo). */ cost?: AiCostContext },
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown>; /** Idade do resultado em ms; 0 ou ausente = buscado agora. */ ageMs?: number }>;
 
 /** Ferramentas cujo provedor está configurado no ambiente (sem segredo ⇒ não é oferecida). */
@@ -173,6 +174,8 @@ export interface ToolExecDeps {
   http: MapsHttp;
   /** Clima/voos. Ausente ⇒ essas ferramentas respondem `indisponivel`. */
   external?: ExternalHttp;
+  /** Origem do custo do turno: busca que chama um modelo só sai registrada no livro de custos. */
+  cost?: AiCostContext;
   signal: AbortSignal;
 }
 

@@ -13,4 +13,7 @@ describe("ferramentas do hóspede", () => {
     expect(HANDOFF_TOOL.name).toBeTruthy();
     expect(GUEST_TOOLS.size + 1).toBeLessThanOrEqual(LIMITS.maxTools);
   });
+  it("cada descrição cabe no teto do gateway (passar dele recusa o pedido inteiro)", () => {
+    for (const t of [...[...GUEST_TOOLS.values()].map((g) => g.spec), HANDOFF_TOOL]) expect(t.description.length, t.name).toBeLessThanOrEqual(1_024);
+  });
 });

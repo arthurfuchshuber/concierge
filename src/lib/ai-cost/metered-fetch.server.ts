@@ -39,6 +39,8 @@ export interface MeteredCall {
   /** Limite superior de tokens de entrada (bytes do pedido), quando conhecido. */
   inputTokenBound?: number | null;
   traceId?: string | null;
+  /** Provedor chamado direto (busca com o Google): rota registrada no livro; o preço segue o do mesmo modelo no catálogo. */
+  route?: string;
 }
 
 export interface MeteredFetchOptions {
@@ -69,18 +71,23 @@ export interface ReadUsage {
 export function readUsageFromBody(body: unknown, wire: AiCostWire): ReadUsage | null {
   const u = obj(obj(body)?.["usage"]);
   if (!u) return null;
-  const input = num(u["prompt_tokens"]) ?? num(u["input_tokens"]);
+  const input = num(u["prompt_tokens"]) ?? num(u["input_tokens"]) ?? num(u["total_input_tokens"]);
+  // API de interações do Google: o raciocínio vem à parte e é cobrado como saída
+  const direct = num(u["total_output_tokens"]);
   const output =
     num(u["completion_tokens"]) ??
     num(u["output_tokens"]) ??
+    (direct !== undefined ? direct + (num(u["total_thought_tokens"]) ?? 0) : undefined) ??
     (wire === "embeddings" ? 0 : undefined);
   if (input === undefined || output === undefined) return null;
   const reasoning =
     num(obj(u["completion_tokens_details"])?.["reasoning_tokens"]) ??
-    num(obj(u["output_tokens_details"])?.["reasoning_tokens"]);
+    num(obj(u["output_tokens_details"])?.["reasoning_tokens"]) ??
+    num(u["total_thought_tokens"]);
   const cached =
     num(obj(u["prompt_tokens_details"])?.["cached_tokens"]) ??
-    num(obj(u["input_tokens_details"])?.["cached_tokens"]);
+    num(obj(u["input_tokens_details"])?.["cached_tokens"]) ??
+    num(u["total_cached_tokens"]);
   const cost = num(u["cost"]);
   return {
     usage: {
@@ -124,7 +131,7 @@ export async function meteredFetch(
       callId,
       attemptNo: attempt + 1,
       cost: call.cost,
-      route: AI_GATEWAY_ROUTE,
+      route: call.route ?? AI_GATEWAY_ROUTE,
       modelId: call.model,
       wire: call.wire,
       pricing,

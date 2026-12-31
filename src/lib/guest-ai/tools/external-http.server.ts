@@ -12,12 +12,16 @@
  *    se chamada, responde `indisponivel` (sem quebrar o turno);
  *  - todo pedido carrega o `signal` (o executor corta em 6 s).
  */
+import { GOOGLE_SEARCH_MAX_OUTPUT_TOKENS, GOOGLE_SEARCH_MODEL, googleSearchKey } from "./google-search";
+import { meteredFetch, requestBytes } from "@/lib/ai-cost/metered-fetch.server";
+import type { AiCostLedger } from "@/lib/ai-cost/ledger";
 import type { ExternalHttp, ExternalProvider, ToolAvailability } from "./contracts";
 
 const BASE: Record<ExternalProvider, () => string> = {
   open_meteo: () => "https://api.open-meteo.com",
   aviationstack: () => process.env["AVIATIONSTACK_BASE_URL"] || "https://api.aviationstack.com",
   firecrawl: () => "https://connector-gateway.lovable.dev/firecrawl",
+  google_search: () => "https://generativelanguage.googleapis.com",
 };
 export const EXTERNAL_CACHE_TTL_MS: Record<ExternalProvider, number> = {
   // 10/11/2026: previsão muda devagar (60 min); status de voo muda mais rápido, mas 10 min evita consultas repetidas
@@ -25,6 +29,7 @@ export const EXTERNAL_CACHE_TTL_MS: Record<ExternalProvider, number> = {
   aviationstack: 10 * 60_000,
   // busca web: 15 min (trânsito e notícias mudam; repetir a mesma consulta em minutos não traz nada novo)
   firecrawl: 15 * 60_000,
+  google_search: 15 * 60_000,
 };
 const CACHE_MAX = 200;
 export const BREAKER_FAILURES = 3;
@@ -44,7 +49,7 @@ function firecrawlHeaders(): Record<string, string> | null {
 }
 
 export function externalToolAvailability(): ToolAvailability {
-  return { weather: true, flights: aviationKey() !== null, webSearch: firecrawlHeaders() !== null };
+  return { weather: true, flights: aviationKey() !== null, webSearch: firecrawlHeaders() !== null || googleSearchKey() !== null };
 }
 
 export class ExternalUnavailable extends Error {
@@ -57,7 +62,7 @@ export class ExternalUnavailable extends Error {
 type Fetch = (url: string, init: { signal: AbortSignal; method?: "GET" | "POST"; body?: string; headers?: Record<string, string> }) => Promise<Response>;
 
 /** Fábrica (testável): cada instância tem o seu cache e disjuntor. */
-export function createExternalHttp(opts: { fetch?: Fetch; now?: () => number } = {}): ExternalHttp & {
+export function createExternalHttp(opts: { fetch?: Fetch; now?: () => number; ledger?: AiCostLedger } = {}): ExternalHttp & {
   reset(): void;
 } {
   const doFetch: Fetch = opts.fetch ?? ((u, i) => fetch(u, i));
@@ -84,16 +89,32 @@ export function createExternalHttp(opts: { fetch?: Fetch; now?: () => number } =
       if (!h) throw new ExternalUnavailable("config_missing");
       headers = h;
     }
+    if (provider === "google_search") {
+      const k = googleSearchKey();
+      if (!k) throw new ExternalUnavailable("config_missing");
+      headers = { "x-goog-api-key": k, "Content-Type": "application/json" };
+    }
     const fail = () => {
       const fails = b.fails + 1;
       breaker.set(provider, { fails, openUntil: fails >= BREAKER_FAILURES ? now() + BREAKER_OPEN_MS : 0 });
     };
     let res: Response;
     try {
-      res = await doFetch(
-        url,
-        init.body !== undefined ? { signal: init.signal, method: "POST", body: init.body, headers } : headers ? { signal: init.signal, headers } : { signal: init.signal },
-      );
+      const request: Parameters<Fetch>[1] =
+        init.body !== undefined ? { signal: init.signal, method: "POST", body: init.body, headers } : headers ? { signal: init.signal, headers } : { signal: init.signal };
+      if (provider === "google_search") {
+        // é uma chamada a um modelo: aberta e liquidada no livro de custos; sem registro, não sai
+        if (!init.cost || init.body === undefined) throw new ExternalUnavailable("config_missing");
+        const call = {
+          cost: init.cost,
+          model: `google/${GOOGLE_SEARCH_MODEL}`,
+          route: "google-direct",
+          wire: "responses" as const,
+          maxOutputTokens: GOOGLE_SEARCH_MAX_OUTPUT_TOKENS,
+          inputTokenBound: requestBytes(init.body),
+        };
+        res = (await meteredFetch(url, request, call, { fetchImpl: doFetch as unknown as typeof fetch, ...(opts.ledger ? { ledger: opts.ledger } : {}) })).res;
+      } else res = await doFetch(url, request);
     } catch (e) {
       if (!init.signal.aborted) fail();
       throw e instanceof ExternalUnavailable ? e : new ExternalUnavailable("network");
