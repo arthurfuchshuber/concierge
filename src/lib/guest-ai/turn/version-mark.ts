@@ -7,7 +7,8 @@
 import { PROMPT_VERSION, PROMPT_VERSION_V7 } from "@/lib/guest-ai/composer";
 import { GUEST_AI_FALLBACK_MODELS } from "@/lib/ai-core/catalog";
 import { appBuild, shortHash } from "@/lib/ai-core/version";
-import { buildSystemPrompt, retryAtEndEnabled } from "@/lib/guest-ai/system-prompt";
+import { buildSystemPrompt, principlesPromptEnabled, retryAtEndEnabled } from "@/lib/guest-ai/system-prompt";
+import { SYSTEM_PROMPT_PRINCIPLES_VERSION } from "@/lib/guest-ai/system-prompt-principles";
 import { groupedSheetEnabled } from "@/lib/guest-ai/grouped-sheet";
 import { compactSheetEnabled } from "@/lib/guest-ai/compact-sheet";
 import { GUEST_TOOLS } from "@/lib/guest-ai/tools/registry";
@@ -26,6 +27,7 @@ export const BEHAVIOR_KEYS = [
   "GUEST_AI_STAY_CLAIMS",
   "GUEST_AI_RETRY_AT_END",
   "GUEST_AI_GROUPED_SHEET",
+  "GUEST_AI_PRINCIPLES_PROMPT",
   "GUEST_AI_COMPACT_SHEET",
   "GUEST_AI_CREDENTIAL_DECISION",
   "GUEST_AI_INTERPRETATION",
@@ -75,7 +77,7 @@ const PHASES: readonly StayPhase[] = ["inquiry", "pre_stay", "in_stay", "post_ch
 /** Texto real do roteiro em todos os canais e fases, sem e com as seções que dependem de chave. */
 function promptHash(): Promise<string> {
   const all = { unitRefsV7: true, monetaryAuthorized: true, credentialDecision: true, guideSections: true, stayClaims: true, nameClaims: true, interpretation: true };
-  return shortHash(GUEST_SURFACES.flatMap((s) => PHASES.flatMap((phase) => [{}, { unitRefsV7: true }, all].map((o) => buildSystemPrompt(s, undefined, { ...o, phase })))).join("\n---\n"));
+  return shortHash(SYSTEM_PROMPT_PRINCIPLES_VERSION + GUEST_SURFACES.flatMap((s) => PHASES.flatMap((phase) => [{}, { unitRefsV7: true }, all, { ...all, principles: true }].map((o) => buildSystemPrompt(s, undefined, { ...o, phase })))).join("\n---\n"));
 }
 
 function contractHash(): Promise<string> {
@@ -105,6 +107,7 @@ export async function guestAiVersion(env: Env = process.env): Promise<GuestAiVer
   keys["GUEST_AI_STAY_CLAIMS"] = stayClaimsEnabled(env) ? "on" : "off";
   keys["GUEST_AI_RETRY_AT_END"] = retryAtEndEnabled(env) ? "on" : "off";
   keys["GUEST_AI_GROUPED_SHEET"] = groupedSheetEnabled(env) ? "on" : "off";
+  keys["GUEST_AI_PRINCIPLES_PROMPT"] = principlesPromptEnabled(env) ? "on" : "off";
   keys["GUEST_AI_COMPACT_SHEET"] = compactSheetEnabled(env) ? "on" : "off";
   const code = await shortHash(JSON.stringify([fixed.prompt, fixed.contract, model, fallbackModel, keys]));
   return { code, build: appBuild(), ...fixed, model, fallbackModel, keys };
