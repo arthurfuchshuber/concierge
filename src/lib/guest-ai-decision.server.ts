@@ -12,6 +12,7 @@
  * Tabela ausente (migração ainda não aplicada) ou erro de leitura ⇒ comportamento de antes (encaminhamento
  * normal). D9 intocada: nenhuma credencial é lida para o hóspede; as do imóvel só entram como valores proibidos.
  */
+import { spokeToGuestRecently, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { settleDecisionItem } from "@/lib/handoff-alert";
 import { staffAgreementEnabled } from "@/lib/staff-agreement";
 import { loadAgreements } from "@/lib/staff-agreement-store.server";
@@ -942,7 +943,16 @@ export async function decideHumanDecision(
     // a resposta considera TODA a rajada do hóspede (ex.: saída tardia + entrada antecipada), não só o gatilho
     const burstTexts = await loadGuestBurst(db, d.conversation_id, d.trigger_message_id).catch(() => [] as string[]);
     const guestText = burstTexts.length > 0 ? burstTexts.join("\n") : typeof msg?.content === "string" ? msg.content : "";
+    // conversa em andamento não ganha novo cumprimento (titular, 31/12)
+    const { data: recent } = await db
+      .from("property_chat_messages")
+      .select("sender_type, created_at, is_internal_note, delivery_status")
+      .eq("conversation_id", d.conversation_id)
+      .order("created_at", { ascending: false })
+      .limit(10);
+    const ongoing = spokeToGuestRecently(Array.isArray(recent) ? recent : [], (deps.now ?? (() => new Date()))());
     const replyInput: DecisionReplyInput = {
+      ...(ongoing ? { ongoing } : {}),
       conversationId: d.conversation_id,
       triggerMessageId: d.trigger_message_id ?? null,
       kind: d.kind,
@@ -962,9 +972,10 @@ export async function decideHumanDecision(
       ),
       ...(d.kind === "fact_confirmation" ? { factQuestion: factQuestionOf(d.question_text), factAnswer: option.label } : {}),
     };
-    const reply = deps.reply
+    const written = deps.reply
       ? await deps.reply(replyInput)
       : await (await import("@/lib/guest-ai-decision-reply.server")).generateDecisionReply(replyInput);
+    const reply = ongoing ? { ...written, text: stripOpeningGreeting(written.text) } : written;
     const deliver = deps.deliver ?? deliverAiMessage;
     const messageId = await deliver({
       conversationId: d.conversation_id,

@@ -296,6 +296,7 @@ async function instructOne(p: {
     history: history as never,
     aiQuestion: ((turns ?? []) as Array<{ internal_question?: string | null }>)[0]?.internal_question ?? null,
     instruction: p.instruction,
+    ongoing: (await import("@/lib/guest-ai/ack-silence")).spokeToGuestRecently((msgs ?? []) as Array<Row>, new Date()),
     teach: p.teach,
     forbidden: [prop?.wifi_password, prop?.gate_code, prop?.lock_code, prop?.pin_code].filter((v): v is string => typeof v === "string" && !!v.trim()),
   });

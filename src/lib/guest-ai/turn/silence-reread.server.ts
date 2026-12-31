@@ -86,6 +86,7 @@ export const SILENCE_REREAD_SYSTEM = [
   "ENVIAR quando houver pergunta (inclusive uma que só cumprimenta mas espera retorno), pedido, problema, dúvida, ou algo útil e novo que a resposta acrescenta. Para quem ainda NÃO reservou (consulta), o silêncio pode custar uma reserva: se a pessoa disse que vai avaliar, decidir ou confirmar, uma resposta curta que mantém a porta aberta ajuda, a não ser que não haja nada a acrescentar.",
   "CALAR quando a resposta só alongaria uma despedida, um agradecimento, uma confirmação ou uma satisfação, ou quando a pessoa apenas informou algo que já respondemos ou pedimos, sem nada novo que peça retorno. Não é preciso responder para ser educado a cada mensagem.",
   "Regra do titular, sem exceção: nas situações em que ele definiu que não há tréplica (saída concluída, horário de saída informado dentro do limite, agradecimento ou confirmação depois de uma orientação já entregue), a consequência é CALAR. Se você reconhecer uma dessas situações, calar não é opcional.",
+  "Elogio à estadia ainda sem resposta, quando a resposta agradece e convida a avaliar, é para ENVIAR.",
   "Na dúvida real, ENVIAR. Nunca invente fatos e não reescreva a resposta: você só escolhe entre enviar e calar.",
   "Devolva estritamente um objeto JSON: {\"decisao\": \"enviar\" | \"calar\", \"motivo\": \"uma frase curta\"}.",
 ].join("\n");

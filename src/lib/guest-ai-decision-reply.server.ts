@@ -6,6 +6,7 @@
  * credenciais do imóvel vão como `forbiddenValues` (se aparecerem, o Gateway recusa antes da rede) e a saída é
  * conferida de novo; qualquer falha ⇒ texto padrão do sistema, que também não contém dado de acesso. Nunca lança.
  */
+import { ONGOING_CONVERSATION_LINE } from "@/lib/guest-ai/ack-silence";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmMessage, LlmResult } from "@/lib/guest-ai/llm/contracts";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
@@ -39,6 +40,8 @@ export interface DecisionReplyInput {
   /** Confirmação de fato (03/12/2026): a pergunta e a resposta que a equipe tocou. */
   factQuestion?: string | null;
   factAnswer?: string | null;
+  /** Falamos com o hóspede há pouco: a resposta segue a conversa, sem cumprimentar de novo. */
+  ongoing?: boolean;
   /** M7.5.54: o que o toque decide. `own` = opção escrita pela IA para o caso; `ask` = a pergunta dela à equipe. */
   decided?: { effect: TeamEffect; label: string; ask: string | null; own: boolean };
 }
@@ -122,6 +125,7 @@ export function buildDecisionReplyPrompt(i: DecisionReplyInput): LlmMessage[] {
     "Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.",
     AI_TEAM_RELAY_PRINCIPLES,
     languageLine(i.voice),
+    ...(i.ongoing ? [ONGOING_CONVERSATION_LINE] : []),
     "Escreva em tom gentil, acolhedor e consultivo. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.",
     "Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.",
     ...(refuses(i)
