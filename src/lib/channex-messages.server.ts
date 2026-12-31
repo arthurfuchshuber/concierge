@@ -1573,11 +1573,11 @@ export async function pauseOnHostMessage(m: Inbound, automated = false): Promise
         const { runInBackground } = await import("@/lib/background.server");
         const sug = { conversationId: c.id, messageId: null, text: m.text };
         await runInBackground(async () => {
-          const { suggestRegionalFromTeamMessage } = await import("@/lib/regional-suggest.server");
-          await suggestRegionalFromTeamMessage(sug);
+          const { markRegionalFromTeamMessage } = await import("@/lib/regional-suggest.server");
+          await markRegionalFromTeamMessage(sug);
         });
       } catch (e) {
-        console.warn("[channex-messages] sugestão de situação regional falhou", e);
+        console.warn("[channex-messages] marcação de situação regional falhou", e);
       }
       // APRENDIZADO MULTICANAL (02/12/2026): o anfitrião escrevendo direto no Airbnb também ensina o Dossiê e o
       // Documento Vivo, como a equipe no painel. Uma vez por mensagem (a 1ª conversa do thread); autor = dono do imóvel.

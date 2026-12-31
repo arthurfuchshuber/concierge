@@ -302,6 +302,19 @@ describe("o que o turno registra e aciona", () => {
     expect(a.rpc("guest_ai_regional_record_use")).toEqual([{ p_ids: ["s1"], p_conversation_id: CONV }]);
   });
 
+  it("M7.5.114: a busca confirma o relato ⇒ a situação da região é marcada sozinha", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "teste");
+    vi.stubEnv("FIRECRAWL_API_KEY", "teste");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { news: [{ title: "Sem energia na cidade", snippet: "Desligamento agora", url: "https://exemplo.org/a", date: "1 hour ago" }] } })));
+    edge.reader = '{"estado":"ativa","marcada":null,"kind":"falta de energia","ai_text":"Há um desligamento na região."}';
+    const t = scene("Acabou a luz aqui, sabe o que houve?");
+    // o falso não faz a junção do banco: a cidade vai na própria linha da conversa
+    Object.assign(t["property_chat_conversations"]![0]!, { properties: { owner_id: OWNER, city: "Foz do Iguaçu", address: "Rua Um, 60" } });
+    const a = await attend(t, [{ tool: "search_web", args: { query: "falta de energia Foz do Iguacu agora", recency: "dia" } }, says({ reply: "Há um desligamento na região.", groundedOn: [] })]);
+    expect(a.wrote("guest_ai_regional_situations")).toEqual([expect.objectContaining({ status: "active", kind: "Falta de energia", city: "Foz do Iguaçu" })]);
+    expect(a.events("guest_ai.regional_marked")).toHaveLength(1);
+  });
+
   it("pedido de horário ⇒ pergunta com botões e aviso à equipe; a conversa segue com a IA", async () => {
     const a = await attend(
       scene("Posso sair às 14h na quarta?"),
@@ -691,5 +704,5 @@ it("ligação que só existe sem dependência injetada precisa de um caso aqui",
   // estas partes se desligam quando um teste injeta o `store` ou as `ops`: só a montagem real mostra se funcionam
   const src = readFileSync("src/lib/guest-ai/turn/generate.server.ts", "utf8");
   const wired = [...src.matchAll(/deps\.(\w+)\s*\?\?\s*\(deps\.(?:store|ops)\s*\? null|deps\.(\w+)\s*\?\?\s*\(async \(\w+\) => \(deps\.ops \? undefined/g)].map((m) => m[1] ?? m[2]).sort();
-  expect(wired).toEqual(["accessSetup", "deferredMaintenance", "entryAccessEvent", "entryReread", "opsNoAdvance", "presenceShadow", "recordStage", "recordToolUse", "recordTrace", "regionalUse", "undoEntryHold"]);
+  expect(wired).toEqual(["accessSetup", "deferredMaintenance", "entryAccessEvent", "entryReread", "opsNoAdvance", "presenceShadow", "recordStage", "recordToolUse", "recordTrace", "regionalFromSearch", "regionalUse", "undoEntryHold"]);
 });

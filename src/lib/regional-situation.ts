@@ -1,9 +1,10 @@
 /**
  * SITUAÇÃO REGIONAL (mockups REG-D/M 01–03, ATD-D14/D15, aprovados em 23–26/11/2026) — parte PURA.
  *
- * A equipe confirma que um problema é da REGIÃO (falta de energia, de água, de internet, temporal) e não do
- * imóvel; a IA nunca decide isso sozinha. Enquanto a situação está ativa, a IA usa o texto da equipe com os
- * hóspedes da mesma cidade da conta que relatarem o mesmo problema. Defeito dentro do imóvel nunca entra.
+ * Um problema da REGIÃO (e não do imóvel) é marcado sozinho pela fala da equipe ou por uma fonte externa que
+ * confirme o relato do hóspede (31/12/2026, pedido do titular); a equipe também marca, edita e encerra pela tela.
+ * Enquanto a situação está ativa, a IA usa o texto com os hóspedes da mesma cidade da conta que relatarem o mesmo
+ * problema. Defeito dentro do imóvel nunca entra.
  */
 
 export const REGIONAL_VALIDITY_HOURS = [3, 6, 12, 24] as const;
@@ -17,7 +18,7 @@ export function regionalLivingStatement(s: { kind: string; city: string; neighbo
     ? `${s.city.trim()} (${s.neighborhoods.trim()})`
     : s.city.trim();
   const out =
-    `Situação regional confirmada pela equipe em ${where}: ${s.kind.trim()}. O que a equipe informou: ${s.aiText.trim()} ` +
+    `Situação regional confirmada em ${where}: ${s.kind.trim()}. O que se sabe: ${s.aiText.trim()} ` +
     "Use isso só com hóspede que relatar esse mesmo problema; nunca cite outros hóspedes ou imóveis; se o hóspede disser que o problema é só no imóvel dele, trate como problema do imóvel e encaminhe à equipe.";
   return out.replace(/\s+/g, " ").slice(0, 600);
 }

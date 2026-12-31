@@ -1498,12 +1498,12 @@ export async function runSendHandoffMessage(
     if (!data.internalNote) {
       const { triggerIncidentDetector } = await import("@/lib/guest-ai-incidents/detector.server");
       await triggerIncidentDetector({ conversationId: data.conversationId, trigger: "team", messageId: sent?.messageId ?? null });
-      // SITUAÇÃO REGIONAL (26/11/2026): a fala da equipe pode descrever um problema da região ⇒ sugestão de marcar.
+      // SITUAÇÃO REGIONAL (26/11/2026): a fala da equipe pode marcar ou encerrar um problema da região.
       const { runInBackground } = await import("@/lib/background.server");
       const sug = { conversationId: data.conversationId, messageId: sent?.messageId ?? null, text: data.content };
       await runInBackground(async () => {
-        const { suggestRegionalFromTeamMessage } = await import("@/lib/regional-suggest.server");
-        await suggestRegionalFromTeamMessage(sug);
+        const { markRegionalFromTeamMessage } = await import("@/lib/regional-suggest.server");
+        await markRegionalFromTeamMessage(sug);
       });
     }
     // AUTO-APRENDIZADO (10/11/2026; Dossiê dinâmico 02/12/2026): dado cadastral dito pela equipe vai ao Dossiê e dica
