@@ -42,8 +42,8 @@ describe("lista de condução", () => {
   it("nenhum bloqueio não é condução", () => expect(onlyConductBlocked([])).toBe(false));
   it("a nota da releitura conta o que foi lido e deixa a IA manter a frase; autoridade não recebe essa licença", () => {
     const keep = /se a sua frase fala de outra coisa, mantenha-a/;
-    expect(buildSystemPrompt("airbnb", undefined, { retryNote: "semantic_block text_denies_portfolio" })).toMatch(keep);
-    expect(buildSystemPrompt("airbnb", undefined, { retryNote: "semantic_block monetary_unauthorized" })).not.toMatch(keep);
+    expect(buildSystemPrompt("airbnb", { retryNote: "semantic_block text_denies_portfolio" })).toMatch(keep);
+    expect(buildSystemPrompt("airbnb", { retryNote: "semantic_block monetary_unauthorized" })).not.toMatch(keep);
   });
 });
 

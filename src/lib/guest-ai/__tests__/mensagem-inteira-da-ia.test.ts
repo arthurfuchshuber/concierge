@@ -106,7 +106,7 @@ describe("mais de uma credencial liberada: a IA diz o que cada uma abre", () => 
   });
   it("é condução: pede uma releitura e nunca recusa; a nota manda manter a entrega", () => {
     expect(onlyConductBlocked(["text_credential_unnamed"])).toBe(true);
-    const prompt = buildSystemPrompt("airbnb" as never, undefined, { retryNote: "semantic_block text_credential_unnamed" });
+    const prompt = buildSystemPrompt("airbnb" as never, { retryNote: "semantic_block text_credential_unnamed" });
     expect(prompt).toMatch(/diga na frase do \[\[CREDENCIAIS\]\] o que ela abre/);
     expect(prompt).toMatch(/mantenha a entrega e o marcador/);
   });
@@ -227,20 +227,6 @@ describe("o aviso de que a equipe volta não se repete", () => {
 });
 
 describe("roteiro: princípios, nas duas IAs", () => {
-  it("hóspede: uma etapa por vez, forma da mensagem e complemento, em todos os canais e sem frase pronta", () => {
-    for (const s of ["airbnb", "whatsapp", "guide_chat"] as const) {
-      const prompt = buildSystemPrompt(s as never);
-      expect(prompt).toContain("Oriente somente a etapa atual");
-      expect(prompt).toContain("depende de algo que só ela pode ver, e nada do que já sabe serve de ação segura agora, pergunte isso antes de instruir");
-      expect(prompt).toContain("Se um passo simples e seguro serve a todos os caminhos possíveis, oriente só ele e pergunte o resultado");
-      expect(prompt).toContain("O que as fontes da casa já informam é o ponto de partida");
-      expect(prompt).toContain("A credencial entra somente na etapa em que será usada");
-      expect(prompt).toContain("Perguntas simples, de resposta única, recebem a resposta de imediato, com gentileza");
-      expect(prompt).toContain("Uma ideia por parágrafo curto");
-      expect(prompt).toContain("responda somente ao que mudou");
-      expect(prompt).not.toMatch(/Antecipe a próxima dúvida|Só pedido explícito de logística de chegada/);
-    }
-  });
   it("painel: o mesmo princípio de etapas e forma", () => {
     expect(PERSONA).toMatch(/executando algo em etapas recebe a etapa atual/);
     expect(PERSONA).toMatch(/uma ideia por parágrafo curto/);

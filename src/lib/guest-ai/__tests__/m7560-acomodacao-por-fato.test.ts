@@ -192,7 +192,7 @@ describe("nome próprio lido como acomodação: quem sabe é a IA", () => {
   it("sem nome acusado, a declaração não existe no contrato nem no roteiro", async () => {
     expect((await chain("Oi, tudo bem?", null, says(["Macuco Safari", "other"]))).kind).not.toBe("reply");
     expect(buildSystemPrompt("airbnb")).not.toContain("nameClaims");
-    expect(buildSystemPrompt("airbnb", undefined, { nameClaims: true })).toContain('"nameClaims"');
+    expect(buildSystemPrompt("airbnb", { nameClaims: true })).toContain('"nameClaims"');
   });
   it("nome que a IA não releu é suspeita nova", async () => {
     const first = await chain("Vale a pena reservar o Macuco Safari com antecedência.");
@@ -239,7 +239,7 @@ describe("nome próprio lido como acomodação: quem sabe é a IA", () => {
     expect(o.audit.checks.wordWarnings).toBeUndefined();
   });
   it("a nota diz que a leitura pode ter se enganado e manda conferir número", () => {
-    const p = buildSystemPrompt("airbnb", undefined, {
+    const p = buildSystemPrompt("airbnb", {
       retryNote: "semantic_block text_unit_unverified",
     });
     expect(p).toMatch(/leitura automática se enganou: mantenha-o/);

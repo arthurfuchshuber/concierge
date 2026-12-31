@@ -50,7 +50,6 @@ import type { ComposedPrompt, ConversationContext, UnitHandleTableLike } from "@
 import type { HistoryEntry, HistoryResult, HistoryUnavailableReason } from "./history";
 import { contactResumptionHours } from "./ack-silence";
 import { greetingDuringPending, type PendingInteraction } from "./pending-interaction";
-import { PERSONA_VERSION } from "./persona";
 import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LINKED_STAY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, SYSTEM_PROMPT_V7_VERSION, buildSystemPrompt, retrySuffix } from "./system-prompt";
 import { LEARNING_AUDIENCE, LIVING_CONFLICT_RULE, type LivingDocumentLoad } from "./learning/learning";
 import type { GuestProfileContext } from "./context/guest-profile";
@@ -66,9 +65,9 @@ import { complexFactValue } from "./property-complex";
 import { samePlaceFactValue } from "./same-place";
 
 export const COMPOSER_VERSION = "composer.2026-11-08.1";
-export const PROMPT_VERSION = `b2.5/${COMPOSER_VERSION}/${SYSTEM_PROMPT_VERSION}/${PERSONA_VERSION}`;
+export const PROMPT_VERSION = `b2.5/${COMPOSER_VERSION}/${SYSTEM_PROMPT_VERSION}`;
 /** Etapa 2.1B · Fase 2: versão do prompt com o contrato v7 (chave ligada). A v6 (`PROMPT_VERSION`) não muda. */
-export const PROMPT_VERSION_V7 = `b2.5/${COMPOSER_VERSION}/${SYSTEM_PROMPT_V7_VERSION}/${PERSONA_VERSION}`;
+export const PROMPT_VERSION_V7 = `b2.5/${COMPOSER_VERSION}/${SYSTEM_PROMPT_V7_VERSION}`;
 /** Bloco v7 com os handles das unidades da tentativa. */
 export const UNITS_V7_TAG = "unidades_do_turno";
 /** Teto de dossiês alternativos num mesmo turno (cada um é carregado sob demanda e autorizado). */
@@ -117,8 +116,6 @@ export interface ComposeInput {
   retryAtEnd?: boolean;
   /** Ficha do imóvel agrupada (`grouped-sheet.ts`): mesma informação, outra escrita. Ausente ⇒ JSON item a item. */
   groupedSheet?: boolean;
-  /** Roteiro por princípios (`GUEST_AI_PRINCIPLES_PROMPT`). */
-  principlesPrompt?: boolean;
   /** Ficha sem ruído técnico (`GUEST_AI_COMPACT_SHEET`). */
   compactSheet?: boolean;
   /** M7.5.106 (etapa 2): pede `interpretation` antes do reply. Ausente ⇒ prompt idêntico. */
@@ -999,7 +996,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryAtEnd ? {} : extras), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(input.principlesPrompt ? { principles: true } : {}), ...(input.interpretation ? { interpretation: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}) });
+    system = buildSystemPrompt(it.surface, { ...(input.retryAtEnd ? {} : extras), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(input.interpretation ? { interpretation: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }

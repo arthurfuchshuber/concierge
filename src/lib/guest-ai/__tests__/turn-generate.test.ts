@@ -1411,10 +1411,10 @@ describe("a IA conduz até o fim (27/11/2026)", () => {
   });
   it("a última tentativa pede resposta com o que é fato, sem chamar a equipe à toa", async () => {
     const { buildSystemPrompt } = await import("@/lib/guest-ai/system-prompt");
-    const sys = buildSystemPrompt("airbnb", undefined, { retryNote: "semantic_block text_commitment_unclassifiable ultima_tentativa" });
+    const sys = buildSystemPrompt("airbnb", { retryNote: "semantic_block text_commitment_unclassifiable ultima_tentativa" });
     expect(sys).toMatch(/Esta é a última tentativa: o hóspede não pode ficar sem resposta/);
     expect(sys).toMatch(/não pôde ser usada \(semantic_block text_commitment_unclassifiable\)/);
-    const first = buildSystemPrompt("airbnb", undefined, { retryNote: "semantic_block x" });
+    const first = buildSystemPrompt("airbnb", { retryNote: "semantic_block x" });
     expect(first).not.toMatch(/última tentativa/);
   });
 });

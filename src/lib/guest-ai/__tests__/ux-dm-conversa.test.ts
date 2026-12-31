@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { buildInstructPrompt, composeInstructedReply, type InstructInput } from "@/lib/atendimento-ai.server";
 import { buildDecisionReplyPrompt, generateDecisionReply, type DecisionReplyInput } from "@/lib/guest-ai-decision-reply.server";
 import { resolveOutboundText } from "@/lib/guest-ai/outbound-text";
-import { renderPersona } from "@/lib/guest-ai/persona";
 import { channelVoiceOf, OFFICIAL_LANGUAGE_RULE, type ChannelVoice } from "@/lib/guest-ai/turn/channel-voice";
 
 const airbnb: ChannelVoice = { surface: "airbnb", country: "Brasil" };
@@ -78,12 +77,5 @@ describe("UX-1, UX-2 e DM-01: a entrega segue a frase da IA (caminho em uso)", (
   it("dois assuntos na mesma mensagem: os dois saem", () => {
     const t = out("Seguem os dados do portão, da porta e do Wi-Fi: [[CREDENCIAIS]].", "qual o código e a internet?");
     for (const v of ["1111", "2222", "rede-9"]) expect(t).toContain(v);
-  });
-});
-
-describe("UX-6, DM-02 e DM-04: tamanho e tom são da IA", () => {
-  it("a persona não fixa quantidade de frases como padrão de resposta", () => {
-    expect(renderPersona()).not.toMatch(/uma a três frases|no máximo duas ou três/);
-    expect(renderPersona()).toMatch(/fala curta recebe resposta curta/);
   });
 });

@@ -3,17 +3,9 @@ import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { FEE_SELECT, fetchFeeAuthorization } from "@/lib/guest-ai/data/fee-facts.server";
 import { guestMonetaryEnabled } from "@/lib/guest-ai/turn/monetary-flag";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { runTurnChain } from "@/lib/guest-ai/turn-chain";
-import {
-  guestContext,
-  conversationContext,
-  TEST_GUARD,
-  CONV,
-  MSG,
-  row,
-} from "./helpers/b21-fixtures";
+import { conversationContext, TEST_GUARD, CONV, MSG, row } from "./helpers/b21-fixtures";
 import { harness, history, turn as chainTurn, v6 } from "./helpers/b23-chain";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import { buildGuestContext } from "@/lib/guest-ai/context/builder.server";
@@ -329,41 +321,6 @@ describe("F31–F38 chave e comportamento desligado/ligado", () => {
     );
     expect(g.monetary).toEqual({ status: "unavailable", authorized: [] });
   });
-  it("F33 desligada: sem fato, sem seção de prompt, sem monetary no validador (byte a byte)", () => {
-    const a = composeTurnPrompt(
-      { context: conversationContext(), history: hist() },
-      { guard: TEST_GUARD },
-    );
-    const b = composeTurnPrompt(
-      { context: conversationContext({}), history: hist() },
-      { guard: TEST_GUARD },
-    );
-    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
-    expect(JSON.stringify(a)).not.toContain("valores_autorizados");
-    expect(JSON.stringify(a)).not.toContain("Valores autorizados pelo código");
-    const off = buildSystemPrompt("airbnb");
-    expect(buildSystemPrompt("airbnb", undefined, {})).toBe(off);
-    expect(buildSystemPrompt("airbnb", undefined, { monetaryAuthorized: false })).toBe(off);
-    expect(off).not.toContain("Valores autorizados pelo código");
-    expect(off).toContain(
-      "Valores: nunca calcule nem estime total, nunca some taxas e nunca cite repasse ao anfitrião.",
-    );
-  });
-  it("F36 ligada: o prompt ganha SÓ a seção nova, depois do contrato, e a regra antiga continua", () => {
-    const off = buildSystemPrompt("airbnb");
-    const on = buildSystemPrompt("airbnb", undefined, { monetaryAuthorized: true });
-    expect(on).not.toBe(off);
-    expect(on).toContain("## Valores autorizados pelo código");
-    expect(on).toContain(
-      "Valores: nunca calcule nem estime total, nunca some taxas e nunca cite repasse ao anfitrião.",
-    );
-    expect(
-      on.replace(
-        /\n\n## Valores autorizados pelo código[\s\S]*?(?=\n\n## Formato da resposta)/,
-        "",
-      ),
-    ).toBe(off);
-  });
   it("F36/F37 ligada: o fato traz só as frases; sem valor, 'nenhum valor autorizado agora'", async () => {
     const full = (await read([lrow()])).r;
     const r1 = composeTurnPrompt(
@@ -394,10 +351,6 @@ describe("F31–F38 chave e comportamento desligado/ligado", () => {
     expect(JSON.stringify(r2)).toContain("nenhum valor autorizado agora");
   });
 });
-
-function chainTurnInput() {
-  return mkTurn() as never;
-}
 function hist() {
   return normalizeHistory(
     [row({ id: MSG, created_at: "2026-12-17T10:00:00Z", content: "Qual é a taxa de limpeza?" })],

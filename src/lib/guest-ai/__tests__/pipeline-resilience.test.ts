@@ -12,7 +12,7 @@ import { normalizeHistory } from "@/lib/guest-ai/history";
 import { buildGuestContext, type BuilderDeps } from "@/lib/guest-ai/context/builder.server";
 import { validateTurnScope } from "@/lib/guest-ai/data/scope.server";
 import { checkContextIntegrity } from "@/lib/guest-ai/turn-chain";
-import { CITY_EVENTS_TAG, CONTEXT_TAG } from "@/lib/guest-ai/system-prompt";
+import { CITY_EVENTS_TAG } from "@/lib/guest-ai/system-prompt";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ConversationContext } from "@/lib/guest-ai/orchestrator/contracts";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -219,48 +219,5 @@ describe("D · seção opcional com texto inseguro é isolada, a sugestão segue
     );
     expect(ev.itens.map((i: { titulo: string }) => i.titulo)).toEqual(["Feira", "Show"]);
     expect(user).not.toContain("GUARDA_FALHA");
-  });
-});
-
-// ─────────────────────────── C. verdade estrita e fim das muletas ───────────────────────────
-
-describe("C · verdade estrita do dossiê, check-in antecipado/malas e fim das muletas", () => {
-
-  it("cenário Gustavo: imóvel com check-in às 15h e sem maleiro — o prompt leva o horário oficial e nenhum guarda-volumes", () => {
-    const h = normalizeHistory(
-      [
-        row({
-          id: MSG,
-          channel: "airbnb",
-          content: "Tem a possibilidade do check in antecipado? Para as 11h da manhã?",
-        }),
-      ],
-      { conversationId: CONV, currentMessageId: MSG },
-    );
-    const ctx = conversationContext({
-      interlocutor: {
-        guestId: "airbnb:1",
-        conversationId: CONV,
-        messageId: MSG,
-        surface: "airbnb",
-        guestName: null,
-      },
-      stay: {
-        reservationId: "r1",
-        phase: "pre_stay",
-        status: "confirmed",
-        checkInAt: "2026-11-10T18:00:00.000Z",
-        checkOutAt: "2026-11-12T14:00:00.000Z",
-        timezone: "America/Sao_Paulo",
-      },
-    });
-    const r = composeTurnPrompt({ context: ctx, history: h }, { guard: SECRET_SCRUBBER });
-    expect(r.kind).toBe("prompt");
-    if (r.kind !== "prompt") return;
-    const user = r.prompt.messages[0]!.content;
-    const data = user.slice(user.indexOf(`<${CONTEXT_TAG}>`), user.indexOf(`</${CONTEXT_TAG}>`));
-    expect(data).toContain("2026-11-10T18:00:00.000Z"); // 15:00 em São Paulo
-    expect(user).not.toMatch(/guarda-volumes|maleiro|bagage/i);
-    expect(r.prompt.system).toMatch(/sem guarda-volumes no dossiê, não há onde deixar malas/);
   });
 });

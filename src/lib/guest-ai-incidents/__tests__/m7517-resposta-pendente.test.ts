@@ -495,14 +495,14 @@ describe("o turno", () => {
   });
   it("a seção vale em todas as fases e só com ids", () => {
     for (const phase of ["inquiry", "pre_stay", "in_stay"] as const) {
-      const plain = buildSystemPrompt("airbnb", undefined, { phase });
-      const on = buildSystemPrompt("airbnb", undefined, {
+      const plain = buildSystemPrompt("airbnb", { phase });
+      const on = buildSystemPrompt("airbnb", {
         phase,
         pendingReplyRefs: ["hist:guest:h2"],
       });
       expect(on.startsWith(plain)).toBe(true);
       expect(on.slice(plain.length)).toContain("hist:guest:h2");
-      expect(buildSystemPrompt("airbnb", undefined, { phase, pendingReplyRefs: [] })).toBe(plain);
+      expect(buildSystemPrompt("airbnb", { phase, pendingReplyRefs: [] })).toBe(plain);
     }
   });
 });

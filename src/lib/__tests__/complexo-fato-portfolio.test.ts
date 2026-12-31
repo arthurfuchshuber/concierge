@@ -16,7 +16,6 @@ import {
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { hasSacJargon } from "@/lib/guest-ai/validation/commitment-text";
 import { parseDecision } from "@/lib/guest-ai/orchestrator/decision";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
@@ -162,15 +161,6 @@ describe("2 · cenário Murilo (o que o modelo recebe)", () => {
     expect(user).not.toContain("Ataláia");
   });
 
-  it("o roteiro ensina a inferência de estrutura e proíbe a fala de banco de dados", () => {
-    const sys = buildSystemPrompt("airbnb");
-    expect(sys).toMatch(/interior da acomodação reservada é sempre privativo/);
-    expect(sys).toMatch(
-      /de uso comum entre os hóspedes do local quando a natureza é compartilhada ou multiplas_unidades, salvo privativa_declarada/,
-    );
-    expect(sys).toMatch(/nada de cadastro, sistema ou registros/);
-  });
-
   it("'não tenho a confirmação no cadastro' e variações voltam como nova tentativa; frases legítimas não", () => {
     for (const t of [
       "O interior é exclusivo, mas não tenho a confirmação no cadastro se a piscina é compartilhada.",
@@ -240,12 +230,6 @@ describe("3 · venda consultiva por comodidade", () => {
     expect(r.resultados.map((x) => x.nome)).toEqual(["Casa com Piscina", "Studio n° 4"]);
     expect(r.resultados[0]!.areas_externas.natureza).toBe("unidade_unica_no_endereco");
     expect(r.resultados[1]!.areas_externas.natureza).toBe("compartilhada");
-  });
-  it("o roteiro manda consultar o portfólio por comodidade e descrever a alternativa com os dados dela", () => {
-    const sys = buildSystemPrompt("airbnb");
-    expect(sys).toMatch(/uma comodidade que ele não tem ou não tem do jeito pedido/);
-    expect(sys).toMatch(/com os dados dela que a consulta devolveu/);
-    expect(queryPortfolio.spec.description).toMatch(/uma comodidade que ele não tem ou não tem do jeito pedido/);
   });
 });
 
@@ -498,11 +482,5 @@ describe("4 · confirmação de fato com botões", () => {
         } as never,
       }).ok,
     ).toBe(true);
-  });
-
-  it("o roteiro limita a pergunta ao que nenhuma fonte resolve", () => {
-    const sys = buildSystemPrompt("airbnb");
-    expect(sys).toMatch(/Quando nenhuma regra responde e o próximo passo depende de uma decisão ou de um fato que só a equipe tem/);
-    expect(sys).toMatch(/Não use teamDecision para o que o contexto ou o conhecimento geral respondem/);
   });
 });

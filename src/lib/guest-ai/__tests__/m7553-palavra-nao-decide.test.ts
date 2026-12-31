@@ -160,14 +160,14 @@ describe("suspeita de palavra", () => {
   });
   it("a nota conta o que foi lido e deixa a IA decidir; valor não recebe essa licença", () => {
     const keep = /leitura automática por palavras/;
-    expect(buildSystemPrompt("airbnb", undefined, { retryNote: `semantic_block ${DONE}` })).toMatch(
+    expect(buildSystemPrompt("airbnb", { retryNote: `semantic_block ${DONE}` })).toMatch(
       keep,
     );
     expect(
-      buildSystemPrompt("airbnb", undefined, { retryNote: `semantic_block ${UNCLEAR}` }),
+      buildSystemPrompt("airbnb", { retryNote: `semantic_block ${UNCLEAR}` }),
     ).toMatch(keep);
     expect(
-      buildSystemPrompt("airbnb", undefined, { retryNote: "semantic_block monetary_unauthorized" }),
+      buildSystemPrompt("airbnb", { retryNote: "semantic_block monetary_unauthorized" }),
     ).not.toMatch(keep);
   });
 });

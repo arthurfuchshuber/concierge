@@ -138,8 +138,8 @@ describe("chave e roteiro", () => {
     expect(guideSectionsEnabled({ GUEST_AI_GUIDE_SECTIONS: "on" })).toBe(true);
   });
   it("sem seções, o roteiro é idêntico ao atual", () => {
-    expect(buildSystemPrompt("guide_chat", undefined, {})).not.toContain("secoes_do_guia");
-    expect(buildSystemPrompt("guide_chat", undefined, { guideSections: true })).toContain(
+    expect(buildSystemPrompt("guide_chat", {})).not.toContain("secoes_do_guia");
+    expect(buildSystemPrompt("guide_chat", { guideSections: true })).toContain(
       "ctx:secoes_do_guia",
     );
   });

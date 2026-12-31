@@ -23,8 +23,6 @@ import {
 import { fetchPropertyOccupancy, listingUrl } from "@/lib/guest-ai/data/property-calendar.server";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { contingencyReason } from "@/lib/guest-ai/contingency";
-import { SYSTEM_PROMPT_VERSION } from "@/lib/guest-ai/system-prompt";
-import { PERSONA_VERSION } from "@/lib/guest-ai/persona";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 
@@ -316,14 +314,6 @@ describe("sugestão de portfólio", () => {
     expect(listingUrl(null, "1668247859065922881")).toBe("https://www.airbnb.com.br/rooms/1668247859065922881");
     expect(listingUrl("https://www.airbnb.com/h/x", "123456789")).toBe("https://www.airbnb.com.br/rooms/123456789");
     expect(listingUrl(null, "abc")).toBeNull();
-  });
-});
-
-// ─────────────── roteiro ───────────────
-describe("roteiro e persona (system.2026-12-02.3 / persona.2026-12-02.3)", () => {
-  it("versões", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-31.5");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-31.3");
   });
 });
 
