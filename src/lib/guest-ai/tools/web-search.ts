@@ -193,14 +193,14 @@ const SYNTHESIS_MAX_CHARS = 2_000;
 
 /** A busca pelo Google. `null` = não há chave, falhou, demorou ou veio sem fonte: segue a busca de sempre. */
 async function searchWithGoogle(args: WebSearchArgs, ctx: GuestToolContext, deps: ToolExecDeps): Promise<ToolResult | null> {
-  if (!googleSearchKey() || !deps.external) return null;
+  if (!googleSearchKey() || !deps.external || !deps.cost) return null;
   const attempt = new AbortController();
   const stop = () => attempt.abort();
   deps.signal.addEventListener("abort", stop, { once: true });
   const timer = setTimeout(stop, GOOGLE_SEARCH_ATTEMPT_MS);
   try {
     const body = googleSearchBody(args.query, [ctx.city, ctx.region, ctx.country].filter(Boolean).join(", "), ctx.today ?? null);
-    const res = await deps.external("google_search", "/v1beta/interactions", { signal: attempt.signal, body, ...(args.atualizar ? { fresh: true } : {}) });
+    const res = await deps.external("google_search", "/v1beta/interactions", { signal: attempt.signal, body, cost: deps.cost, ...(args.atualizar ? { fresh: true } : {}) });
     const found = res.ok ? parseGoogleSearch(await res.json()) : null;
     const sintese = found ? cleanText(found.texto, SYNTHESIS_MAX_CHARS) : null;
     if (!found || !sintese || SECRET_SCRUBBER.scan(sintese).status === "blocked") return null;

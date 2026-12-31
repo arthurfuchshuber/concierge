@@ -12,7 +12,9 @@
  *    se chamada, responde `indisponivel` (sem quebrar o turno);
  *  - todo pedido carrega o `signal` (o executor corta em 6 s).
  */
-import { googleSearchKey } from "./google-search";
+import { GOOGLE_SEARCH_MAX_OUTPUT_TOKENS, GOOGLE_SEARCH_MODEL, googleSearchKey } from "./google-search";
+import { meteredFetch, requestBytes } from "@/lib/ai-cost/metered-fetch.server";
+import type { AiCostLedger } from "@/lib/ai-cost/ledger";
 import type { ExternalHttp, ExternalProvider, ToolAvailability } from "./contracts";
 
 const BASE: Record<ExternalProvider, () => string> = {
@@ -60,7 +62,7 @@ export class ExternalUnavailable extends Error {
 type Fetch = (url: string, init: { signal: AbortSignal; method?: "GET" | "POST"; body?: string; headers?: Record<string, string> }) => Promise<Response>;
 
 /** Fábrica (testável): cada instância tem o seu cache e disjuntor. */
-export function createExternalHttp(opts: { fetch?: Fetch; now?: () => number } = {}): ExternalHttp & {
+export function createExternalHttp(opts: { fetch?: Fetch; now?: () => number; ledger?: AiCostLedger } = {}): ExternalHttp & {
   reset(): void;
 } {
   const doFetch: Fetch = opts.fetch ?? ((u, i) => fetch(u, i));
@@ -98,10 +100,21 @@ export function createExternalHttp(opts: { fetch?: Fetch; now?: () => number } =
     };
     let res: Response;
     try {
-      res = await doFetch(
-        url,
-        init.body !== undefined ? { signal: init.signal, method: "POST", body: init.body, headers } : headers ? { signal: init.signal, headers } : { signal: init.signal },
-      );
+      const request: Parameters<Fetch>[1] =
+        init.body !== undefined ? { signal: init.signal, method: "POST", body: init.body, headers } : headers ? { signal: init.signal, headers } : { signal: init.signal };
+      if (provider === "google_search") {
+        // é uma chamada a um modelo: aberta e liquidada no livro de custos; sem registro, não sai
+        if (!init.cost || init.body === undefined) throw new ExternalUnavailable("config_missing");
+        const call = {
+          cost: init.cost,
+          model: `google/${GOOGLE_SEARCH_MODEL}`,
+          route: "google-direct",
+          wire: "responses" as const,
+          maxOutputTokens: GOOGLE_SEARCH_MAX_OUTPUT_TOKENS,
+          inputTokenBound: requestBytes(init.body),
+        };
+        res = (await meteredFetch(url, request, call, { fetchImpl: doFetch as unknown as typeof fetch, ...(opts.ledger ? { ledger: opts.ledger } : {}) })).res;
+      } else res = await doFetch(url, request);
     } catch (e) {
       if (!init.signal.aborted) fail();
       throw e instanceof ExternalUnavailable ? e : new ExternalUnavailable("network");

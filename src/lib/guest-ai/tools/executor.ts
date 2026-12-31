@@ -11,6 +11,7 @@
  *   no meio de um JSON).
  * - Nenhum detalhe técnico (mensagem de erro, status HTTP, chave) chega ao modelo ou ao log.
  */
+import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import type { LlmToolCall } from "@/lib/guest-ai/llm/contracts";
 import {
   TOOL_MAX_CALLS_PER_TURN,
@@ -55,6 +56,8 @@ export interface ExecuteDeps {
   http: MapsHttp;
   /** Clima e voos (Etapa 3). Ausente ⇒ essas ferramentas respondem `indisponivel`. */
   external?: ExternalHttp;
+  /** Origem do custo do turno (busca que chama um modelo). */
+  cost?: AiCostContext;
   /** Sinal do turno (cancelamento externo). */
   signal: AbortSignal;
   /** Prazo que resta do turno (ms). Cada ferramenta usa min(6 s, restante). */
@@ -215,7 +218,7 @@ async function runOne(
   }, budget);
   try {
     const result = await Promise.race([
-      tool.execute(args, ctx, { http: deps.http, external: deps.external, signal: controller.signal }),
+      tool.execute(args, ctx, { http: deps.http, external: deps.external, cost: deps.cost, signal: controller.signal }),
       new Promise<never>((_, reject) =>
         controller.signal.addEventListener("abort", () => reject(new Error("aborted")), {
           once: true,

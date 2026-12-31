@@ -7,6 +7,8 @@
 export const GOOGLE_SEARCH_MODEL = "gemini-3.8-flash";
 /** Parte do prazo da busca que o Google pode usar; o resto fica para a volta à busca de sempre. */
 export const GOOGLE_SEARCH_ATTEMPT_MS = 8_000;
+/** Teto de saída (raciocínio incluído): define o pior caso reservado no livro de custos. */
+export const GOOGLE_SEARCH_MAX_OUTPUT_TOKENS = 4_000;
 
 export const googleSearchKey = (env: Record<string, string | undefined> = process.env): string | null => env["GOOGLE_SEARCH_AI_KEY"] || null;
 
@@ -17,7 +19,7 @@ export function googleSearchBody(query: string, place: string, today: string | n
     place ? `Lugar: ${place}.` : "",
     today ? `Data de hoje: ${today}. Diga a data de cada informação que muda com o tempo e priorize a fonte oficial do assunto.` : "",
   ];
-  return JSON.stringify({ model: GOOGLE_SEARCH_MODEL, input: input.filter(Boolean).join("\n"), tools: [{ type: "google_search" }] });
+  return JSON.stringify({ model: GOOGLE_SEARCH_MODEL, input: input.filter(Boolean).join("\n"), tools: [{ type: "google_search" }], generation_config: { max_output_tokens: GOOGLE_SEARCH_MAX_OUTPUT_TOKENS } });
 }
 
 export function parseGoogleSearch(body: unknown): { texto: string; fontes: Array<{ dominio: string; url: string }> } | null {

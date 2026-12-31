@@ -6,6 +6,11 @@ import { createExternalHttp } from "@/lib/guest-ai/tools/external-http.server";
 import { readSearchPage, searchWeb } from "@/lib/guest-ai/tools/web-search";
 import type { ExternalHttp, GuestToolContext, ToolExecDeps } from "@/lib/guest-ai/tools/contracts";
 
+const COST = { origin: "guest_reply.generation" as const, conversationId: "c1" };
+const ledger = (kind: "opened" | "error" = "opened") => ({
+  open: vi.fn(async () => (kind === "opened" ? { kind, attemptId: "a1" } : { kind })),
+  settle: vi.fn(async (_i: unknown) => {}),
+});
 const CTX = { city: "Foz do Iguaçu", region: "PR", country: "Brasil", today: "2026-12-31", privateTerms: ["Leonardo"] } as unknown as GuestToolContext;
 const GOOGLE = {
   steps: [
@@ -26,7 +31,7 @@ function run(google: () => unknown, query = "previsão de energia em Foz") {
     return (provider === "google_search" ? google() : ok(web)) as Awaited<ReturnType<ExternalHttp>>;
   };
   const ctx = { ...CTX, searchPages: new Map<string, string>() };
-  const deps = { external, signal: new AbortController().signal } as unknown as ToolExecDeps;
+  const deps = { external, cost: COST, signal: new AbortController().signal } as unknown as ToolExecDeps;
   return searchWeb.execute({ query, recency: "dia" }, ctx, deps).then((r) => ({ r: r as Record<string, unknown>, calls, ctx }));
 }
 
@@ -78,9 +83,10 @@ describe("busca com o Google", () => {
   it("o que está guardado só volta para a mesma consulta, no mesmo lugar e dia", async () => {
     vi.stubEnv("GOOGLE_SEARCH_AI_KEY", "k");
     const fetch = vi.fn(async () => new Response(JSON.stringify(GOOGLE), { status: 200 }));
-    const http = createExternalHttp({ fetch });
+    const http = createExternalHttp({ fetch, ledger: ledger() });
+    vi.stubEnv("GOOGLE_SEARCH_AI_KEY", "k");
     const ask = (query: string, place: string, day: string) =>
-      http("google_search", "/v1beta/interactions", { signal: new AbortController().signal, body: googleSearchBody(query, place, day) });
+      http("google_search", "/v1beta/interactions", { signal: new AbortController().signal, cost: COST, body: googleSearchBody(query, place, day) });
     await ask("energia", "Foz do Iguaçu", "2026-12-31");
     await ask("energia", "Foz do Iguaçu", "2026-12-31");
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -88,5 +94,18 @@ describe("busca com o Google", () => {
     await ask("energia", "Foz do Iguaçu", "2027-01-01");
     await ask("água", "Foz do Iguaçu", "2026-12-31");
     expect(fetch).toHaveBeenCalledTimes(4);
+  });
+  it("toda busca é registrada no livro de custos, com o consumo informado; sem registro, não sai", async () => {
+    vi.stubEnv("GOOGLE_SEARCH_AI_KEY", "k");
+    const usage = { total_input_tokens: 40, total_output_tokens: 100, total_thought_tokens: 60 };
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ ...GOOGLE, usage }), { status: 200 }));
+    const init = { signal: new AbortController().signal, cost: COST, body: googleSearchBody("energia", "Foz", "2026-12-31") };
+    const book = ledger();
+    await createExternalHttp({ fetch, ledger: book })("google_search", "/v1beta/interactions", init);
+    expect(book.open).toHaveBeenCalledWith(expect.objectContaining({ route: "google-direct", modelId: "google/gemini-3.8-flash", pricing: expect.objectContaining({ priced: true }), reservedCostUsd: expect.any(String) }));
+    expect(book.settle).toHaveBeenCalledWith(expect.objectContaining({ consumption: "measured", usage: expect.objectContaining({ inputTokens: 40, outputTokens: 160 }) }));
+    fetch.mockClear();
+    await expect(createExternalHttp({ fetch, ledger: ledger("error") })("google_search", "/v1beta/interactions", init)).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
