@@ -36,6 +36,7 @@ import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V7, DECISION_FORMAT_SPEC_V8 
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { SAME_PLACE_READING } from "./same-place";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
+import { IDENTITY, PRINCIPLE_PROMPT_SECTIONS } from "./system-prompt-principles";
 
 export const SYSTEM_PROMPT_VERSION = "system.2026-12-31.3";
 /** Etapa 2.1B · Fase 2: versão do roteiro com o contrato v7 (só com a chave ligada); a v6 acima não muda. */
@@ -328,6 +329,8 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
 });
 
 export interface PromptOptions {
+  /** E2: roteiro por princípios (`GUEST_AI_PRINCIPLES_PROMPT=on`). Ausente ⇒ roteiro atual, idêntico. */
+  principles?: boolean;
   /** Nova tentativa: o que barrou a anterior (códigos fechados, sem texto do hóspede). */
   retryNote?: string;
   /** Fase da conversa calculada pelo backend: só as regras dela entram. Ausente ou `unknown` ⇒ prompt inteiro. */
@@ -447,6 +450,11 @@ function closedRetryNote(note: string | null | undefined): string | null {
   return note && /^[a-z0-9_ ,:]{1,200}$/.test(note) ? note : null;
 }
 
+/** Só `on` liga o roteiro por princípios; apagar a chave volta ao atual, sem publicar código. */
+export function principlesPromptEnabled(env: Record<string, string | undefined>): boolean {
+  return (env["GUEST_AI_PRINCIPLES_PROMPT"] ?? "").trim().toLowerCase() === "on";
+}
+
 /** Só `off` desliga: volta a correção para dentro das instruções de sistema, sem publicar código. */
 export function retryAtEndEnabled(env: Record<string, string | undefined>): boolean {
   return (env["GUEST_AI_RETRY_AT_END"] ?? "").trim().toLowerCase() !== "off";
@@ -468,9 +476,16 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
   if (typeof channel !== "string") throw new Error("surface_invalid");
   const retry = closedRetryNote(options.retryNote);
   const format = options.credentialDecision ? DECISION_FORMAT_SPEC_V8 : options.unitRefsV7 ? DECISION_FORMAT_SPEC_V7 : DECISION_FORMAT_SPEC;
-  const full = [
-    "# ConciergeIA Guest — instruções de sistema",
-    section(1, INSTRUCTION_HIERARCHY[0].title, options.credentialDecision ? SECURITY.replace(SECURITY_CREDENTIALS_OLD, SECURITY_CREDENTIALS_V8) : SECURITY),
+  const security = options.credentialDecision ? SECURITY.replace(SECURITY_CREDENTIALS_OLD, SECURITY_CREDENTIALS_V8) : SECURITY;
+  const body = options.principles
+    ? [
+        section(1, INSTRUCTION_HIERARCHY[0].title, [security, EMERGENCY_PEOPLE].join("\n")),
+        section(2, INSTRUCTION_HIERARCHY[1].title, IDENTITY),
+        ...PRINCIPLE_PROMPT_SECTIONS.map(([title, text], i) => section(i + 3, title, text)),
+        `## Canal\n${channel}`,
+      ]
+    : [
+    section(1, INSTRUCTION_HIERARCHY[0].title, security),
     section(2, INSTRUCTION_HIERARCHY[1].title, renderPersona(persona)),
     section(3, INSTRUCTION_HIERARCHY[2].title, [AI_CORE_PRINCIPLES, EMERGENCY_PEOPLE, PRINCIPLES, OPEN_CASES, TIMES, COMMERCIAL, CHANGES, MAINTENANCE, PLACES, TOOLS_AND_INVESTIGATION, channel].join("\n")),
     section(4, INSTRUCTION_HIERARCHY[3].title, SILENCE_AND_INTENTS),
@@ -479,6 +494,10 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
     section(7, INSTRUCTION_HIERARCHY[6].title, CONTEXT_READING),
     section(8, INSTRUCTION_HIERARCHY[7].title, HISTORY_READING),
     section(9, INSTRUCTION_HIERARCHY[8].title, UNTRUSTED),
+      ];
+  const full = [
+    "# ConciergeIA Guest — instruções de sistema",
+    ...body,
     ...(retry ? [retrySection(retry)] : []),
     ...(options.unitRefsV7 ? [UNIT_REFS_V7] : []),
     ...(options.monetaryAuthorized ? [MONETARY_AUTHORIZED] : []),
