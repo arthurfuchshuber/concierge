@@ -139,3 +139,70 @@ export function parseGoogleForecastDays(json: unknown): WeatherDay[] {
   }
   return out;
 }
+
+// ALERTAS OFICIAIS (31/12/2026): avisos de tempo emitidos por órgãos (no Brasil, INMET e CENAD), pela mesma Weather API.
+// Lista vazia quer dizer só "nenhum aviso encontrado", nunca que o tempo está normal.
+export const ALERTS_TIMEOUT_MS = 2_500;
+export const ALERTS_MAX = 3;
+
+export type OfficialAlert = {
+  titulo: string;
+  severidade: string | null;
+  urgencia: string | null;
+  inicio: string | null;
+  fim: string | null;
+  area: string | null;
+  orgao: string | null;
+  instrucoes: string[];
+};
+
+export type AlertsStatus = "com_alertas" | "sem_alertas" | "indisponivel";
+
+export function publicAlertsPath(lat: number, lng: number): string {
+  return `/weather/v1/publicAlerts:lookup?${coords(lat, lng)}&languageCode=pt-BR`;
+}
+
+const clip = (v: unknown, max: number): string | null => {
+  const t = typeof v === "string" ? v : (v as { text?: unknown } | null)?.text;
+  return typeof t === "string" && t.trim() ? t.replace(/\s+/g, " ").trim().slice(0, max) : null;
+};
+
+/** Lê `publicAlerts:lookup`, sem os vencidos. `null` = resposta que não dá para ler (consulta não concluída). */
+export function parseGoogleAlerts(json: unknown, now: number): OfficialAlert[] | null {
+  if (!json || typeof json !== "object" || Array.isArray(json)) return null;
+  const list = (json as { weatherAlerts?: unknown }).weatherAlerts;
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) return null;
+  const out: OfficialAlert[] = [];
+  for (const raw of list) {
+    const a = raw as Record<string, any> | null;
+    if (!a || typeof a !== "object") continue;
+    const titulo = clip(a["alertTitle"], 140) ?? clip(a["eventType"], 60);
+    if (!titulo) continue;
+    const fim = clip(a["expirationTime"], 40);
+    if (fim && Date.parse(fim) <= now) continue;
+    const instrucoes = (Array.isArray(a["instruction"]) ? (a["instruction"] as unknown[]) : [])
+      .map((i) => clip(i, 160))
+      .filter((i): i is string => i !== null)
+      .slice(0, 3);
+    out.push({
+      titulo,
+      severidade: clip(a["severity"], 20),
+      urgencia: clip(a["urgency"], 20),
+      inicio: clip(a["startTime"], 40),
+      fim,
+      area: clip(a["areaName"], 120),
+      orgao: clip(a["dataSource"]?.["publisher"], 100) ?? clip(a["dataSource"]?.["name"], 100),
+      instrucoes,
+    });
+    if (out.length >= ALERTS_MAX) break;
+  }
+  return out;
+}
+
+export function alertsFields(list: OfficialAlert[] | null): { alertas_status: AlertsStatus; alertas_oficiais: OfficialAlert[] } {
+  return {
+    alertas_status: list === null ? "indisponivel" : list.length ? "com_alertas" : "sem_alertas",
+    alertas_oficiais: list ?? [],
+  };
+}

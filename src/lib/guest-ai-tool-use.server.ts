@@ -18,6 +18,7 @@ export const EXTERNAL_TOOLS: ReadonlySet<string> = new Set([
   "get_flight_status",
   "search_city_places",
   "calculate_property_distance",
+  "get_transit_route",
 ]);
 export const TOOL_RESULT_RECORD_CHARS = 1_500;
 

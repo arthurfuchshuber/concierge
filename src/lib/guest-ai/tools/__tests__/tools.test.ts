@@ -54,10 +54,11 @@ beforeEach(() => {
 });
 
 describe("(a) schemas das ferramentas", () => {
-  it("registro tem exatamente as oito ferramentas, com schema de objeto e nomes válidos", () => {
+  it("registro tem exatamente as nove ferramentas, com schema de objeto e nomes válidos", () => {
     expect([...GUEST_TOOLS.keys()].sort()).toEqual([
       "calculate_property_distance",
       "get_flight_status",
+      "get_transit_route",
       "get_weather_forecast",
       "query_portfolio",
       "read_listing",
@@ -96,6 +97,7 @@ describe("(a) schemas das ferramentas", () => {
     expect(v?.provider.tools?.map((t) => t.name)).toEqual([
       "search_city_places",
       "calculate_property_distance",
+      "get_transit_route",
     ]);
   });
 
@@ -173,6 +175,7 @@ describe("(a) schemas das ferramentas", () => {
     expect(toolSpecsFor(CTX).map((t) => t.name)).toEqual([
       "search_city_places",
       "calculate_property_distance",
+      "get_transit_route",
     ]);
   });
 

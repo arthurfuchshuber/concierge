@@ -1,5 +1,5 @@
 /**
- * Registro central das ferramentas de consulta da IA Guest (lugares, trajetos, clima, voos, busca web, portfólio, anúncio de uma opção). Para plugar uma
+ * Registro central das ferramentas de consulta da IA Guest (lugares, trajetos, transporte público, clima, voos, busca web, portfólio, anúncio de uma opção). Para plugar uma
  * ferramenta nova: implementar `GuestTool` (spec + parse + execute) e acrescentá-la a `GUEST_TOOLS`. Nada mais
  * muda: o executor, o gerador da IA e o gateway tratam qualquer ferramenta pelo mesmo contrato.
  */
@@ -9,12 +9,13 @@ import { searchCityPlaces } from "./google-places";
 import { calculatePropertyDistance } from "./google-routes";
 import { getWeatherForecast } from "./weather";
 import { getFlightStatus } from "./flights";
+import { getTransitRoute } from "./google-transit";
 import { officialPageEnabled, readSearchPage, searchWeb } from "./web-search";
 import { queryPortfolio } from "./portfolio-search";
 import { readListing } from "./listing-read";
 
 export const GUEST_TOOLS: ReadonlyMap<string, GuestTool<unknown>> = new Map(
-  ([searchCityPlaces, calculatePropertyDistance, getWeatherForecast, getFlightStatus, searchWeb, readSearchPage, queryPortfolio, readListing] as GuestTool<unknown>[]).map((t) => [
+  ([searchCityPlaces, calculatePropertyDistance, getTransitRoute, getWeatherForecast, getFlightStatus, searchWeb, readSearchPage, queryPortfolio, readListing] as GuestTool<unknown>[]).map((t) => [
     t.spec.name,
     Object.freeze(t),
   ]),
@@ -34,7 +35,7 @@ export function toolSpecsFor(
 ): LlmToolSpec[] {
   if (!ctx || (!ctx.origin && !ctx.city)) return [];
   const specs: LlmToolSpec[] = [searchCityPlaces.spec];
-  if (ctx.origin) specs.push(calculatePropertyDistance.spec);
+  if (ctx.origin) specs.push(calculatePropertyDistance.spec, getTransitRoute.spec);
   // Etapa 3 (08/11/2026): clima precisa das coordenadas do imóvel; voos só com o segredo configurado.
   if (ctx.origin && availability.weather) specs.push(getWeatherForecast.spec);
   if (availability.flights) specs.push(getFlightStatus.spec);
