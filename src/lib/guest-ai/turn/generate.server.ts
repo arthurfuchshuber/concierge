@@ -1855,6 +1855,7 @@ export async function generateGuestAiTurn(
       // quem respondeu de fato, e por quê, quando o principal configurado não é o 3.8 (primeiro: o banco corta em 500)
       ...(primaryModel !== GUEST_AI_RESERVE_MODEL && g.model ? [`modelo:${g.model}`] : []),
       ...[...new Set(modelDrops)].map((d) => `queda_modelo:${d}`),
+      ...(elastic?.offered ? ["passagem_oferecida"] : []),
       ...(elastic?.notes ?? []),
       ...(outcome.audit.checks.interpretation ? [outcome.audit.checks.interpretation] : []),
       ...(outcome.audit.checks.stayCleared?.length ? [`noite_explicada:t${chainRuns}=${outcome.audit.checks.stayCleared.join("|")}`] : []),

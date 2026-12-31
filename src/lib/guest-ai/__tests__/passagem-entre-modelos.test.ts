@@ -116,6 +116,7 @@ async function run(
     models: seen.map((r) => r.spec.id),
     offered: seen.map((r) => (r.tools ?? []).some((t) => t.name === HANDOFF_TOOL_NAME) && r.toolChoice === "auto"),
     notes: elastic?.notes ?? [],
+    declared: elastic?.offered ?? false,
     placesCalls: places.mock.calls.length,
     reserve,
     cost: g.telemetry().costUsd,
@@ -195,6 +196,11 @@ describe("recusa nunca cala a IA", () => {
   it("pedido sem os dois campos é recusado sem reservar nada", async () => {
     const r = await run([ask([HANDOFF_TOOL_NAME, { motivo: "x" }]), say("concluí")]);
     expect([r.text, r.reserve.mock.calls.length]).toEqual(["concluí", 0]);
+  });
+  it("a oferta fica marcada mesmo sem pedido; sem oferta, não", async () => {
+    const offered = await run([say("a")]);
+    expect([offered.declared, offered.notes]).toEqual([true, []]);
+    expect((await run([say("a")], { remaining: () => 40_000 })).declared).toBe(false);
   });
   it("sem tempo ou com o GPT indisponível, a ferramenta nem é oferecida", async () => {
     expect((await run([say("a")], { remaining: () => 40_000 })).offered).toEqual([false]);

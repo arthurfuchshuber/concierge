@@ -481,6 +481,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
       const lookups = tools;
       const offerHandoff = (from: ModelSpec): boolean => {
         const on = !!elastic?.offer(from, deps.remainingMs());
+        if (on) elastic!.offered = true;
         // quem já tem pedido de passagem no histórico precisa da declaração, mesmo sem poder pedir de novo
         tools = on || (elastic && lookups.length === 0 && elastic.notes.length > 0) ? [...lookups, HANDOFF_TOOL] : lookups;
         return on;
