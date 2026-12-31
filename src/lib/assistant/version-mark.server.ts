@@ -18,6 +18,7 @@ import { buildMemoryTool } from "./conversation-memory";
 import { PARTIAL_INSTRUCTIONS, SYNTHESIS_INSTRUCTIONS } from "./orchestration";
 import { PERSONA } from "./persona";
 import { PRINCIPLES } from "./principles";
+import { assistantPrinciplesEnabled, COMPACT_PRINCIPLES, TOOL_MANUAL } from "./principles-compact";
 import { webPricesEnabled } from "./web-prices";
 
 type Env = Record<string, string | undefined>;
@@ -32,7 +33,7 @@ export interface AssistantVersion {
   /** Quem escolhe esforço e modelo: a escada fixa (`null`) ou a política com a versão dela. */
   policy: string | null;
   /** Estado em vigor de cada chave, nunca o valor escrito nela. */
-  keys: { core: boolean; router: boolean; elastic: boolean; webPrices: boolean };
+  keys: { core: boolean; router: boolean; elastic: boolean; webPrices: boolean; principles: boolean };
 }
 
 /** Só nome, descrição e parâmetros: as ferramentas são montadas sem pessoa nem imóvel e nunca rodam aqui. */
@@ -62,7 +63,7 @@ let fixed: { prompt: string; tools: string } | null = null;
 export async function assistantVersion(env: Env = process.env): Promise<AssistantVersion> {
   fixed ??= {
     prompt: await shortHash(
-      [PERSONA, PRINCIPLES, SYNTHESIS_INSTRUCTIONS, PARTIAL_INSTRUCTIONS].join("\n---\n"),
+      [PERSONA, PRINCIPLES, SYNTHESIS_INSTRUCTIONS, PARTIAL_INSTRUCTIONS, COMPACT_PRINCIPLES, JSON.stringify(TOOL_MANUAL)].join("\n---\n"),
     ),
     tools: await toolsHash(),
   };
@@ -71,6 +72,7 @@ export async function assistantVersion(env: Env = process.env): Promise<Assistan
     router: assistantRouterEnabled(env),
     elastic: assistantElasticEnabled(env),
     webPrices: webPricesEnabled(env),
+    principles: assistantPrinciplesEnabled(env),
   };
   const primaryModel = keys.router ? primaryModelId("assistant", env) : modelFor("internal");
   const policy = keys.elastic ? ELASTIC_POLICY_VERSION : keys.router ? ROUTER_POLICY_VERSION : null;

@@ -22,6 +22,7 @@ import { TURN_STILL_RUNNING, type AssistantAskData, type AssistantEvent } from "
 import type { TurnLease as Lease } from "@/lib/assistant/turn-lease.server";
 import { PERSONA } from "@/lib/assistant/persona";
 import { PRINCIPLES } from "@/lib/assistant/principles";
+import { assistantPrinciplesEnabled, COMPACT_PRINCIPLES, withToolManual } from "@/lib/assistant/principles-compact";
 import {
   loadAssistantScope,
   renderAssistantContext,
@@ -93,7 +94,7 @@ function instructions(params: {
   return [
     PERSONA,
     "",
-    PRINCIPLES,
+    assistantPrinciplesEnabled(process.env) ? COMPACT_PRINCIPLES : PRINCIPLES,
     "",
     params.contextBlock,
     anexo,
@@ -463,7 +464,7 @@ export async function runAssistantTurn(params: {
     ];
     // Cada ferramenta avisa antes de rodar: é isso que troca o "pensando…" mudo
     // por "consultando pendências" na tela de quem espera.
-    const tools = baseTools.map((t) => ({
+    const tools = (assistantPrinciplesEnabled(process.env) ? withToolManual(baseTools) : baseTools).map((t) => ({
       ...t,
       execute: async (args: Record<string, unknown>) => {
         emit({ type: "stage", label: stageLabel(t.name) });

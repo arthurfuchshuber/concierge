@@ -26,6 +26,7 @@ describe("M8 · versão da IA do painel", () => {
     ASSISTANT_AI_ELASTIC: "on",
     ASSISTANT_AI_PRIMARY_MODEL: "google/gemini-helium",
     ASSISTANT_WEB_PRICES: "off",
+    ASSISTANT_AI_PRINCIPLES_PROMPT: "on",
   };
   /** Só escolhem o motor que desenha a imagem pedida; não mudam a resposta. */
   const OUT = ["ASSISTANT_IMAGE_MODEL", "ASSISTANT_IMAGE_QUALITY"];
