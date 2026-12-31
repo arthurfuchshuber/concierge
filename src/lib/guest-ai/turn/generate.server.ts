@@ -1219,6 +1219,7 @@ export async function generateGuestAiTurn(
         privateTerms: guestPrivateTerms(turn.guestName),
         portfolio,
         offeredNow,
+        searchPages: new Map<string, string>(),
         offeredListing: (id: string, signal: AbortSignal) => fetchOfferedListing(turn, id, { offeredNow: offeredNow.has(id) }, { db: abortableDb(abortableDb(db, controller.signal), signal) }),
         // Etapa 2.1B: só carimba a evidência de unidades com a conta do turno validado (nunca vai ao modelo)
         evidenceScope: { tenantId: turn.tenantId },

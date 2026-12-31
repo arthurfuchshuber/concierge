@@ -45,7 +45,7 @@ describe("M7.5.36 2A · registro das consultas externas", () => {
     inserted.length = 0;
     for (const tool of EXTERNAL_TOOLS) await recordToolUse({ ...base, tool });
     await recordToolUse({ ...base, tool: "query_portfolio" });
-    expect(inserted).toHaveLength(5);
+    expect(inserted).toHaveLength(6);
     expect(inserted.every((e) => e["eventType"] === TOOL_USE_EVENT && e["eventCategory"] === "AI_DECISION" && e["actorType"] === "AI_AGENT")).toBe(true);
     expect(inserted[0]).toMatchObject({ tenantId: "t1", conversationId: "c1", propertyId: "p1", correlationId: "s1" });
   });

@@ -168,7 +168,7 @@ async function runOne(
     }
     // M7.5.36 2A: a busca que não rodou diz o próprio estado (recusada ou falhou); nunca vale como "nada encontrado"
     const result: ToolResult =
-      !inResult.ok && call.name === "search_web" && !inResult.estado
+      !inResult.ok && (call.name === "search_web" || call.name === "read_search_page") && !inResult.estado
         ? { ...inResult, estado: inResult.erro === "argumentos_invalidos" ? "recusada" : "falhou" }
         : inResult;
     const content = serializeToolResult(result, tool?.resultMaxChars);
@@ -201,8 +201,8 @@ async function runOne(
   if (args === null) return done(errorResult("argumentos_invalidos"));
 
   // M7.5.36: a busca web guarda tempo para uma geração completa; sem tempo, volta como indisponível (nada sai à rede).
-  if (call.name === "search_web" && !webSearchFitsTime(deps.remainingMs())) return done(errorResult("tempo_esgotado"));
-  const budget = Math.min(TOOL_TIMEOUT_MS, Math.floor(deps.remainingMs()));
+  if ((call.name === "search_web" || call.name === "read_search_page") && !webSearchFitsTime(deps.remainingMs())) return done(errorResult("tempo_esgotado"));
+  const budget = Math.min(tool.timeoutMs ?? TOOL_TIMEOUT_MS, Math.floor(deps.remainingMs()));
   if (budget <= 0 || deps.signal.aborted) return done(errorResult("tempo_esgotado"));
 
   const controller = new AbortController();
@@ -248,7 +248,8 @@ export async function executeToolCalls(
     calls.map((c) => {
       const n = (seen.get(c.name) ?? 0) + 1;
       seen.set(c.name, n);
-      if (n > TOOL_MAX_CALLS_PER_TURN)
+      // página aberta custa mais: uma por turno
+      if (n > (c.name === "read_search_page" ? 1 : TOOL_MAX_CALLS_PER_TURN))
         return Promise.resolve<ToolCallOutcome>({
           callId: c.id,
           name: c.name,
