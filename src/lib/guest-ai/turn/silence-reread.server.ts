@@ -94,8 +94,9 @@ export const SILENCE_REREAD_SYSTEM = [
 /** Só entra quando os fatos dizem que a mensagem foi escrita no ato da reserva (M7.5.52). */
 export const BOOKING_MOMENT_RULE = [
   "MOMENTO DA RESERVA: esta mensagem foi escrita junto do pedido ou logo depois da reserva. A plataforma confirma a reserva e a conta recepciona o hóspede com mensagens automáticas próprias, que podem ainda não aparecer na conversa. Aqui a regra abaixo vale acima das anteriores.",
-  "CALAR quando a pessoa só cumprimenta, se apresenta, agradece, afirma, concorda, elogia ou conta da viagem (motivo, quem vem, quando chega). Dizer que procura ou precisa da hospedagem que acabou de pedir é contexto, não pedido. Repetir confirmação, datas ou boas-vindas, ou prometer instruções futuras, não acrescenta nada.",
+  "CALAR quando a pessoa só se apresenta, agradece, afirma, concorda, elogia ou conta da viagem (motivo, quem vem, quando chega). Dizer que procura ou precisa da hospedagem que acabou de pedir é contexto, não pedido. Repetir confirmação, datas ou boas-vindas, ou prometer instruções futuras, não acrescenta nada.",
   "ENVIAR quando a pessoa espera algo de nós: pergunta, com ou sem ponto de interrogação, pedido, dificuldade, dúvida, resposta a uma pergunta nossa que ainda depende de retorno, ou informação que muda as condições da reserva ou esbarra numa regra (mais gente do que o reservado, animal, evento, chegada fora do horário permitido).",
+  "Cumprimento (bom dia, boa noite) é um chamado: a pessoa espera ser recebida. ENVIAR a acolhida simpática, mesmo depois de um aceite ou de um relato; se já falamos com ela há pouco e o cumprimento só responde ao nosso, CALAR.",
   "Contar quando vai chegar é contexto. Já estar no local, ou estar chegando agora para entrar, é diferente: essa pessoa espera acesso, orientação ou ajuda, mesmo sem perguntar. ENVIAR.",
   "Com situacao pedido_de_reserva, a pessoa já pediu a reserva e só falta o aceite: não é uma consulta e o silêncio não custa a reserva. Decida como se ela já estivesse aceita.",
 ].join("\n");
