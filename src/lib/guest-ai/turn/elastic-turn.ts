@@ -37,6 +37,8 @@ export class ElasticTurn {
   active: string | null = null;
   /** Rastro: só códigos fechados. */
   readonly notes: string[] = [];
+  /** Só medição (C.4): a ferramenta de passagem foi declarada ao modelo neste turno. Não decide nada. */
+  offered = false;
   private gemini: ModelSpec;
 
   constructor(private readonly deps: ElasticTurnDeps) {
