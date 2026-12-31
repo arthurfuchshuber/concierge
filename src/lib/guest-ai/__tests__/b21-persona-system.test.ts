@@ -45,7 +45,7 @@ describe("B2.1 · persona", () => {
     expect(Object.isFrozen(GUEST_PERSONA)).toBe(true);
     expect(Object.isFrozen(GUEST_PERSONA.firmness)).toBe(true);
     expect(GUEST_PERSONA.version).toBe(PERSONA_VERSION);
-    expect(PERSONA_VERSION).toBe("persona.2026-12-31.1");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-31.2");
     expect(renderPersona()).toBe(renderPersona());
   });
 
@@ -53,7 +53,7 @@ describe("B2.1 · persona", () => {
     expect(GUEST_PERSONA.identity).toMatch(/concierge digital de hospitalidade deste imóvel/);
     expect(GUEST_PERSONA.identity).toMatch(/uma inteligência artificial/);
     expect(GUEST_PERSONA.identity).toMatch(/em sintonia com a equipe humana da casa/);
-    expect(GUEST_PERSONA.identity).toMatch(/só o que exige presença ou decisão humana/);
+    expect(GUEST_PERSONA.identity).toMatch(/só o que exige decisão, autorização, ação ou informação que só a equipe pode dar/);
     expect(renderPersona().startsWith(GUEST_PERSONA.identity)).toBe(true);
   });
 });
@@ -136,7 +136,7 @@ describe("aviso de chegada coerente com canal e dossiê (system.2026-11-11.3)", 
   const arrival = sys.slice(sys.indexOf("Aviso de deslocamento"), sys.indexOf("Continue declarando guestEtas"));
 
   it("versão do roteiro", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-31.2");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-31.3");
   });
 
   it("exemplos sem clichê de SAC", () => {
