@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-31T22:52:39.063Z";
+export const GENERATED_AT = "2026-12-31T23:06:34.533Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -14224,6 +14224,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/tools/google-routes.ts",
     "audience": [],
     "content_hash": "6b028558a39cbc88193d122f0c21b710"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/tools/google-transit.ts:0",
+    "kind": "rule",
+    "title": "Regra em google-transit.ts",
+    "content": "Ferramenta `get_transit_route` — como ir do imóvel a um destino de transporte público (31/12/2026).\n\n- Origem: SEMPRE as coordenadas do cadastro do imóvel do turno; o modelo só informa o destino.\n- Google Routes (`computeRoutes`, modo TRANSIT) pelo mesmo gateway do Maps. Devolve linhas, veículo, ponto de\n embarque e de desembarque, horários previstos, caminhada separada, duração e tarifa quando o Google informa.\n- Sem linha na resposta ⇒ `sem_rota`; falha da consulta ⇒ `indisponivel`. Nada é completado por fora.",
+    "source_path": "src/lib/guest-ai/tools/google-transit.ts",
+    "audience": [],
+    "content_hash": "473c4db2796d2c739fd502e9d3eda87d"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/tools/listing-read.ts:0",

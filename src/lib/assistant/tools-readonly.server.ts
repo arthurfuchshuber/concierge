@@ -1257,7 +1257,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_clima_operacional",
       description:
-        "Previsão do tempo (Google) para a cidade/coordenadas de um imóvel, com alertas para manutenção externa, piscina e telhado (chuva, vento, tempestade). Máx. 7 dias.",
+        "Previsão do tempo (Google) para a cidade/coordenadas de um imóvel, com alertas para manutenção externa, piscina e telhado (chuva, vento, tempestade) e os avisos oficiais de tempo (INMET/CENAD). alertas_status sem_alertas é só 'nenhum aviso encontrado', nunca garantia de normalidade. Máx. 7 dias.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
@@ -1284,8 +1284,12 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           return { erro: "O imóvel não tem coordenadas cadastradas." };
         try {
           /* Google Weather pelo conector do Maps (Open-Meteo só de reserva), `weather-provider.server.ts`. */
-          const { getWeatherDays } = await import("@/lib/weather-provider.server");
-          const list = await getWeatherDays(Number(p.lat), Number(p.lng), days, 5000);
+          const { getWeatherDays, getOfficialAlerts } = await import("@/lib/weather-provider.server");
+          const { alertsFields } = await import("@/lib/weather-google");
+          const [list, avisos] = await Promise.all([
+            getWeatherDays(Number(p.lat), Number(p.lng), days, 5000),
+            getOfficialAlerts(Number(p.lat), Number(p.lng)),
+          ]);
           if (!list) return { erro: "O serviço de clima não respondeu agora." };
           const dias = list.slice(0, days).map((d) => {
             const precipMm = Number(d.precipMm ?? 0);
@@ -1303,6 +1307,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           return {
             imovel: p.name,
             dias,
+            ...alertsFields(avisos),
             criterios: "alerta de chuva ≥ 5 mm, vento ≥ 40 km/h, tempestade",
           };
         } catch {

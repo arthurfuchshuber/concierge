@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   currentConditionsPath,
   forecastDaysPath,
+  publicAlertsPath,
   googleTypeToWmo,
   parseGoogleCurrent,
   parseGoogleForecastDays,
@@ -131,6 +132,7 @@ describe("ferramenta de clima da IA: Google primeiro, Open-Meteo de reserva", ()
     expect(http.mock.calls.map((c) => c[0])).toEqual([
       currentConditionsPath(-25.5163, -54.5854),
       forecastDaysPath(-25.5163, -54.5854, 2),
+      publicAlertsPath(-25.5163, -54.5854),
     ]);
     expect(external).not.toHaveBeenCalled();
   });

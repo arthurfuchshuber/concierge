@@ -2,6 +2,7 @@
 // Tudo é lido com o cliente DA PESSOA (RLS); falha de leitura nunca derruba o turno, só tira aquela linha do contexto.
 // Nada aqui lê segredo: só nomes, contagens e estado de conexão.
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import { upcomingHolidays } from "@/lib/national-holidays";
 import { renderRouteCatalog, routeLabelFor } from "./routes";
 import { loadPanorama, renderPanoramaLines } from "../portfolio-360";
 import { loadDeniedActions } from "../capabilities.server";
@@ -137,6 +138,11 @@ export function renderAssistantContext(params: {
   const path = safePath(params.currentPath);
   const label = routeLabelFor(path);
   const lines: string[] = [`Hoje é ${params.today}.`];
+  const feriados = upcomingHolidays(params.today);
+  if (feriados.length)
+    lines.push(
+      `Calendário nacional nos próximos 14 dias (sem estaduais nem municipais): ${feriados.map((h) => `${h.data} ${h.nome}${h.tipo === "ponto_facultativo" ? " (ponto facultativo, não é feriado)" : ""}`).join("; ")}.`,
+    );
   lines.push(
     path
       ? `Tela atual da pessoa: ${label ? `${label} (${path})` : path}.`
