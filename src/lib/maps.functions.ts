@@ -616,11 +616,11 @@ REGRAS CRÍTICAS:
    - NÃO coloque hotéis/pousadas/sorveterias em "bar"
    - NÃO coloque lanchonetes em "cafe"
    - NÃO coloque shopping em "attraction"
-   - Parques NACIONAIS, ESTADUAIS e ECOLÓGICOS (ex.: Parque Nacional do Iguaçu, Iguazú National Park) sempre vão em "attraction", NUNCA em "park". "park" é só para parques urbanos/municipais/praças.
+   - Parques NACIONAIS, ESTADUAIS e ECOLÓGICOS sempre vão em "attraction", NUNCA em "park". "park" é só para parques urbanos/municipais/praças.
    - "nightlife" é só balada/casa noturna/dance club — bares tradicionais vão em "bar".
 3. Para "attraction" (pontos turísticos) seja ABRANGENTE: marcos, monumentos, museus, parques nacionais, parques temáticos, aquários, zoológicos, mirantes, observatórios, jardins botânicos, experiências turísticas radicais (paraquedismo, rapel, tirolesa, sobrevoos), roda-gigante, passeios de barco famosos, tours clássicos. Inclua TUDO que um turista busca fazer na cidade.
 4. Para restaurantes/bares/cafés: lugares clássicos e consagrados da cidade, conhecidos por moradores e turistas, com volume alto de avaliações.
-5. Para farmácias: inclua as principais redes presentes na cidade (Drogaria, Pague Menos, Panvel, Droga Raia, Drogasil, Farma D, etc.) — várias unidades movimentadas.
+5. Para farmácias: identifique opções relevantes a partir da necessidade da pessoa, considerando informações confiáveis e disponíveis, sem limitar a busca a marcas ou estabelecimentos previamente enumerados. Várias unidades movimentadas.
 6. Use o nome EXATO como aparece no Google Maps.
 7. Não invente lugares. Em caso de dúvida, OMITA.
 
