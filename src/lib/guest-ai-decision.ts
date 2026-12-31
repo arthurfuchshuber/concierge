@@ -85,7 +85,6 @@ export function factQuestionOf(questionText: string): string {
 }
 /** Pedido de exceção declarado pelo modelo (`formalChangeRequests`) ⇒ tipo de decisão próprio. */
 export const EXCEPTION_DECISION_KINDS = ["guest_substitution", "cancellation_exception", "commercial_exception"] as const;
-export type ExceptionDecisionKind = (typeof EXCEPTION_DECISION_KINDS)[number];
 
 /** Prefixo do motivo do chamado (a bolha mostra "Decisão pendente" em vez de "Precisa de atendimento"). */
 export const DECISION_HANDOFF_PREFIX = "Decisão pendente";

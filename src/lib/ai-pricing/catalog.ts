@@ -104,8 +104,6 @@ export function priceSlot(
   return [p.route, p.modelId, p.modality, p.rateCategory, p.validFrom].join("|");
 }
 
-export type PriceVersionInput = Omit<PriceVersion, "key" | "unit" | "currency" | "basis">;
-
 /** Monta a versão a partir dos campos de dado; `null` se algum campo estiver fora da forma exigida. */
 export function buildPriceVersion(raw: Readonly<Record<string, unknown>>): PriceVersion | null {
   const s = (k: string) => (typeof raw[k] === "string" ? (raw[k] as string) : null);

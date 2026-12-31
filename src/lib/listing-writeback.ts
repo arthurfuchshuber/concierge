@@ -136,18 +136,6 @@ export function preservedPricing(pricing: Any | null | undefined, booking: Any |
   return out;
 }
 
-/** Taxas que o Dossiê edita (tipos oficiais do Airbnb pela Channex; a caução é uma delas). */
-export const EDITABLE_FEE_TYPES = [
-  "PASS_THROUGH_CLEANING_FEE",
-  "PASS_THROUGH_SHORT_TERM_CLEANING_FEE",
-  "PASS_THROUGH_PET_FEE",
-  "PASS_THROUGH_MANAGEMENT_FEE",
-  "PASS_THROUGH_COMMUNITY_FEE",
-  "PASS_THROUGH_RESORT_FEE",
-  "PASS_THROUGH_LINEN_FEE",
-  "PASS_THROUGH_SECURITY_DEPOSIT",
-] as const;
-
 /** Valores aceitos pelo Airbnb (documentação da Channex, 15/12/2026). Antecedência em HORAS. */
 export const LEAD_TIME_HOURS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 48, 72, 168] as const;
 export const MAX_DAYS_NOTICE = [-1, 0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 365] as const;

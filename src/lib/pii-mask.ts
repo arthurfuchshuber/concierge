@@ -69,9 +69,6 @@ export function maskDocument(v: string | null | undefined): string | null {
   return s.length <= 2 ? "**" : `${"*".repeat(Math.min(10, s.length - 2))}${s.slice(-2)}`;
 }
 
-/** Campos financeiros de um cadastro de proprietário/prestador que só `financial_view` vê inteiros. */
-export const STAKEHOLDER_FINANCIAL_FIELDS = ["doc", "pix_key", "bank"] as const;
-
 /** Devolve uma CÓPIA do cadastro com CPF/CNPJ, Pix e banco mascarados (campos ausentes ficam como estão). */
 export function maskStakeholderFinancial<T extends Record<string, unknown>>(row: T): T {
   const out: Record<string, unknown> = { ...row };

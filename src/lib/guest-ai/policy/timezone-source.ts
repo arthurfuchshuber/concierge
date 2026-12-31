@@ -18,8 +18,6 @@
  */
 import { isValidIanaTimezone } from "./wall-clock";
 
-export const TIMEZONE_SOURCE_VERSION = "tz-source.2026-12-26.1";
-
 export type TimezoneSource = "explicit" | "single_zone_country" | "verified_state";
 export type TimezoneUnresolved =
   | "country_missing"

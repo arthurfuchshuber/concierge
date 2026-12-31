@@ -420,14 +420,6 @@ export function pricedDays(days: Record<string, { rate?: string | number }> | un
   return Object.values(days ?? {}).filter((x) => Number(x?.rate ?? 0) > 0).length;
 }
 
-/** Dias com diária vinda da ferramenta de preços (ignora a tarifa base interna de carga inicial). */
-export function toolPricedDays(days: Record<string, { rate?: string | number }> | undefined) {
-  return Object.values(days ?? {}).filter((x) => {
-    const r = Number(x?.rate ?? 0);
-    return r > 0 && r !== SEED_BASE_RATE;
-  }).length;
-}
-
 type DayRestriction = { rate?: string | number; min_stay_arrival?: string | number | null };
 type RestrictionDays = Record<string, Record<string, DayRestriction>>;
 

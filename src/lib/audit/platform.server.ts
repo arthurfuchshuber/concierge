@@ -72,17 +72,6 @@ export function auditBilling(eventType: string, args: BaseArgs) {
   });
 }
 
-/** Dados operacionais do SaaS (guias, imóveis, hóspedes, stakeholders). */
-export function auditData(eventType: string, args: BaseArgs) {
-  return write({
-    ...base(args),
-    actorType: "USER",
-    eventType,
-    eventCategory: "USER_MANAGEMENT",
-    source: "app",
-  });
-}
-
 /** Segurança: tentativas negadas, webhooks inválidos, atividade suspeita. */
 export function auditSecurity(eventType: string, args: BaseArgs) {
   return write({

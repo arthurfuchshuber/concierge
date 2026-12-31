@@ -97,7 +97,6 @@ export function brDate(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-export const listingsLabel = (n: number) => plural(n, "anúncio", "anúncios");
 
 const PENDING_STEP: Record<Exclude<StepKey, "cadastro">, { stopped: string; ongoing: string }> = {
   cartao: { stopped: "Parou no cartão", ongoing: "Cadastrando o cartão" },

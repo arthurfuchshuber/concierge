@@ -13,8 +13,6 @@ import { configuredPrimary } from "@/lib/ai-core/router/primary";
 import { modelSpec } from "@/lib/guest-ai/llm/models";
 import type { GuestSurface } from "@/lib/guest-ai/types";
 
-export const TURN_VERSION = "turn.2026-11-17.1";
-
 /** Estados do turno (banco). */
 export const TURN_STATES = ["generating", "available", "no_suggestion", "generation_failed", "superseded"] as const;
 export type TurnState = (typeof TURN_STATES)[number];
@@ -47,15 +45,6 @@ export const TURN_OUTCOME_KINDS = [
   "blocked",
 ] as const;
 export type TurnOutcomeKind = (typeof TURN_OUTCOME_KINDS)[number];
-
-export const TURN_SENDER_IDENTITY_STATES = [
-  "resolved",
-  "unavailable",
-  "ambiguous",
-  "invalid",
-  "not_applicable",
-  "not_evaluated",
-] as const;
 
 /**
  * Controle de custos — teto POR TURNO fixo (US$ 1,00 desde 14/11/2026; protege contra uma chamada desgovernada) e teto

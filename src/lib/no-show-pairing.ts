@@ -12,11 +12,6 @@ export const NO_SHOW_PAIR_PROBE = 2;
 
 export type NoShowPairRow = { id?: string | null; status?: string | null };
 
-/** A reserva está viva (é a estadia de verdade)? Regra estrita, usada para COMPLETAR o par automaticamente. */
-export function isLiveReservationStatus(status: string | null | undefined): boolean {
-  return (NO_SHOW_PAIR_STATUSES as readonly string[]).includes(String(status));
-}
-
 /**
  * Reserva escolhida EXPLICITAMENTE no card: recusada só se cancelada (inclui `cancelled_duplicate`) ou bloqueio, a mesma
  * regra que tira a reserva do quadro (`isRealReservation` em arrival-board.server.ts), para nunca recusar um card que

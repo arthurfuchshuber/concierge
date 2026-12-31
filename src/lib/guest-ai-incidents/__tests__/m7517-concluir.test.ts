@@ -1,4 +1,4 @@
-/** M7.5.17 · etapa A — "Concluir Chamado". Banco falso em memória que aplica os filtros de verdade; mutantes em tools/m7517-mutantes.mjs. */
+/** M7.5.17 · etapa A — "Concluir Chamado". Banco falso em memória que aplica os filtros de verdade. */
 import { describe, expect, it } from "vitest";
 import { recordSystemEvent, type SystemEventInput } from "@/lib/audit/events.server";
 import { concludeCase, listOpenCases } from "@/lib/guest-ai-incidents/closure.server";

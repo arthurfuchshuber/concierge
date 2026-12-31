@@ -9,8 +9,6 @@ import type { BankScope } from "@/lib/bank-scope";
 
 export const BANK_RETURN_PATH = "/banco/retorno";
 export const BANK_RETURN_CHANNEL = "ci-banco-retorno";
-/** Um retorno guardado só vale por este tempo (a janela do Malvo vive 30 min). */
-export const BANK_RETURN_TTL_MS = 30 * 60_000;
 
 export type BankReturnStatus = "SUCCESS" | "ERROR" | "CLOSED";
 export type BankReturn = { scope: BankScope; status: BankReturnStatus; itemId: string | null; at: number };

@@ -135,14 +135,6 @@ export function toWhatsappNumber(phone: string | null | undefined, country?: str
   return toE164(phone, country).replace(/\D+/g, "");
 }
 
-export function isValidIntlPhone(phone: string | null | undefined, country?: string | null): boolean {
-  const raw = (phone ?? "").toString().trim();
-  if (!raw) return false;
-  if (raw.startsWith("+")) return _isValidIntl(raw);
-  const iso = toIso2(country);
-  return iso ? _isValidIntl(raw, iso) : _isValidIntl(`+${onlyDigits(raw)}`);
-}
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export function isValidEmail(v: string | null | undefined): boolean {
   return EMAIL_RE.test((v ?? "").trim());

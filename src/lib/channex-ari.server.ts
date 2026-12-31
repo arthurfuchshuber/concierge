@@ -142,30 +142,6 @@ export type AriTarget = {
   ratePlans: Array<{ id: string; title: string; roomTypeId: string; currency: string }>;
 };
 
-/** Camada de mapeamento: lê da própria Channex a propriedade, room types e rate plans (sem UUID fixo no código). */
-export async function loadAriTargets(): Promise<AriTarget[]> {
-  const props = await channexRequest({ operation: "mapping.properties", method: "GET", path: "/properties" });
-  if (!props.ok) throw new Error(`Conexão com o Airbnb indisponível (${props.error}).`);
-  const out: AriTarget[] = [];
-  for (const p of props.json?.data ?? []) {
-    const rts = await channexRequest({ operation: "mapping.room_types", method: "GET", path: `/room_types?filter[property_id]=${p.id}&pagination[limit]=100` });
-    const rps = await channexRequest({ operation: "mapping.rate_plans", method: "GET", path: `/rate_plans?filter[property_id]=${p.id}&pagination[limit]=100` });
-    out.push({
-      propertyId: p.id,
-      propertyTitle: p.attributes?.title ?? p.id,
-      currency: p.attributes?.currency ?? "",
-      roomTypes: (rts.json?.data ?? []).map((r: any) => ({ id: r.id, title: r.attributes?.title, countOfRooms: r.attributes?.count_of_rooms ?? 1 })),
-      ratePlans: (rps.json?.data ?? []).map((r: any) => ({
-        id: r.id,
-        title: r.attributes?.title,
-        roomTypeId: r.relationships?.room_type?.data?.id,
-        currency: r.attributes?.currency,
-      })),
-    });
-  }
-  return out;
-}
-
 // ---------------------------------------------------------------- Datas
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
