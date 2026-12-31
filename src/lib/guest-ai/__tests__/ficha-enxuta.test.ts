@@ -22,6 +22,9 @@ describe("ficha sem ruído técnico (E1)", () => {
       fact("regras_publicas", "Sem festas"),
       fact("extra_booking_settings_check_out_time", "10"),
       fact("extra_pricing_settings_standard_fees", "amount: 130, fee_type: pass through cleaning fee"),
+      fact("extra_pricing_settings_pass_through_taxes_collection_type", "stacked airbnb collected tax"),
+      fact("extra_locked_attributes", "listing.amenities.coffee_maker"),
+      fact("extra_descriptions_locale", "pt"),
       fact("extra_booking_settings_guest_controls_allows_pets_as_host", "Não"),
       fact("extra_booking_settings_cancellation_policy_settings_lts_cancellation_policy_id", "cancel long term fair"),
     ];
@@ -33,9 +36,9 @@ describe("ficha sem ruído técnico (E1)", () => {
     expect(rooms!.value).toBe("is_private: Sim, room_type: bedroom; is_private: Não, room_type: kitchen");
   });
 
-  it("ligada por padrão; só off desliga", () => {
-    expect(compactSheetEnabled({})).toBe(true);
-    expect(compactSheetEnabled({ GUEST_AI_COMPACT_SHEET: "off" })).toBe(false);
+  it("desligada por padrão; só on liga", () => {
+    expect(compactSheetEnabled({})).toBe(false);
+    expect(compactSheetEnabled({ GUEST_AI_COMPACT_SHEET: "on" })).toBe(true);
   });
 });
 

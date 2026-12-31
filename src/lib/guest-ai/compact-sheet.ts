@@ -9,8 +9,11 @@ type Entry = { id: string; value: string };
 
 /** O mesmo fato chega pelo anúncio ou já dentro do Dossiê aprovado. */
 const DYNAMIC = /^(?:listing:fact:|f:)extra_/;
+// Conteúdo de cada um conferido em produção: endereços de foto sem legenda (as legendas são outro fato), espelho e
+// padrão da coleta de impostos (a coleta em vigor fica), estado de sincronização e nota interna da integração, e as
+// políticas apenas disponíveis para escolha (a configurada e a categoria ficam).
 const TECHNICAL_KEY =
-  /^images$|locked_attributes$|_locale$|(^|_)(sync|synchronization)_category$|quality_status$|^tier$|^channex_published$|pass_through_taxes|availability_model|eligible_cancellation/;
+  /^images$|(^|_)(sync|synchronization)_category$|quality_status$|^tier$|^channex_published$|availability_model|eligible_cancellation|(default|allowed)_pass_through_taxes|^channex_pricing_setting_pass_through_taxes/;
 const ID_KEY = /(^|_)ids?$/;
 const ONLY_NUMBERS = /^[\d\s,;_-]+$/;
 const INNER_ID = /\b(?:listing_)?id: [\w-]+(?:, |(?=;|$))/g;
@@ -26,7 +29,7 @@ export function compactEntries<T extends Entry>(entries: readonly T[]): T[] {
   });
 }
 
-/** Só `off` desliga: a ficha volta a levar tudo, sem publicar código. */
+/** Só `on` liga; apagar a chave volta a ficha inteira, sem publicar código. */
 export function compactSheetEnabled(env: Record<string, string | undefined>): boolean {
-  return (env["GUEST_AI_COMPACT_SHEET"] ?? "").trim().toLowerCase() !== "off";
+  return (env["GUEST_AI_COMPACT_SHEET"] ?? "").trim().toLowerCase() === "on";
 }
