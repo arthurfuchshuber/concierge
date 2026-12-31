@@ -17,6 +17,9 @@ describe("roteiro do painel por princípios (E3)", () => {
     expect(COMPACT_PRINCIPLES).toContain("AÇÕES CRÍTICAS NUNCA SÃO AUTOMÁTICAS");
     expect(COMPACT_PRINCIPLES).toContain("nunca os copie");
     expect(COMPACT_PRINCIPLES).toContain("não altera");
+    expect(COMPACT_PRINCIPLES).toContain("pesquise o preço na internet");
+    expect(COMPACT_PRINCIPLES).toContain("conta feita sobre dados consultados vale");
+    for (const tool of ["definir_acoes_substituidas", "definir_confirmacao_automatica"]) expect(COMPACT_PRINCIPLES).toContain(tool);
     expect(COMPACT_PRINCIPLES.length).toBeLessThan(PRINCIPLES.length * 0.8);
   });
 

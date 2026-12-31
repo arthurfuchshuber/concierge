@@ -121,6 +121,19 @@ function listingFactKind(key: string): DossierEntryKind {
   return "fact";
 }
 
+/** A partir daqui o texto igual já é o mesmo conteúdo, com o rótulo que for. */
+const SAME_TEXT_CHARS = 40;
+
+/**
+ * Mesmo valor nem sempre é a mesma informação: unido só pelo valor, "animais: Não" e "fumar: Não" viravam um item só
+ * e o segundo sumia da ficha. Valor curto só se une com o mesmo rótulo, ou entre fontes diferentes quando é uma frase
+ * que diz algo sozinha (três palavras ou mais).
+ */
+function sameInformation(a: { label: string; value: string; source: DossierSource }, b: { label: string; value: string; source: DossierSource }): boolean {
+  if (dedupeKey(a.label) === dedupeKey(b.label) || b.value.trim().length >= SAME_TEXT_CHARS) return true;
+  return a.source !== b.source && b.value.trim().split(/\s+/).length >= 3;
+}
+
 export function normalizePropertyDossier(input: NormalizeInput): PropertyDossier {
   const { target, sources: src, retrievedAt, buildPlaybook } = input;
   if (!target || typeof target.propertyId !== "string" || typeof target.tenantId !== "string") throw new DossierError("target_invalid");
@@ -157,18 +170,19 @@ export function normalizePropertyDossier(input: NormalizeInput): PropertyDossier
   let withheld = projected.withheldByPolicy;
 
   const entries: DossierEntry[] = [];
-  const seen = new Map<string, DossierEntry>();
+  const seen = new Map<string, DossierEntry[]>();
   const push = (entry: Omit<DossierEntry, "alsoIn">) => {
     const e = { ...entry, value: plainGuideTags(entry.value) };
     if (!e.value.trim()) return;
     const key = dedupeKey(e.value);
-    const prior = seen.get(key);
+    const same = seen.get(key) ?? [];
+    const prior = same.find((x) => sameInformation(x, e));
     if (prior) {
       if (prior.source !== e.source && !prior.alsoIn.includes(e.source)) prior.alsoIn.push(e.source);
       return;
     }
     const full: DossierEntry = { ...e, alsoIn: [] };
-    seen.set(key, full);
+    seen.set(key, [...same, full]);
     entries.push(full);
   };
 
