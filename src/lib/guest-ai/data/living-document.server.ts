@@ -12,8 +12,10 @@ import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { assertIssued } from "@/lib/guest-ai/trust";
 import { LIVING_DOCUMENT_MAX, normalizeLivingRows, type LivingDocumentLoad } from "@/lib/guest-ai/learning/learning";
 import { GuestAiAbortedError, abortableDb, getGuestAiDb, throwIfAborted, type GuestAiDb } from "./client.server";
-import { LIVING_DOCUMENT_COLUMNS, PROPERTY_CITY_COLUMNS, REGIONAL_SITUATION_COLUMNS, cols } from "./projections";
+import { BUILDING_FACT_COLUMNS, BUILDING_PROPERTY_COLUMNS, LIVING_DOCUMENT_COLUMNS, PROPERTY_CITY_COLUMNS, REGIONAL_SITUATION_COLUMNS, cols } from "./projections";
 import { cityKey } from "@/lib/city-key";
+import { BUILDING_FACT_EVENT, BUILDING_FACT_HOURS, BUILDING_FACT_MAX, buildingFactStatement, buildingFactsEnabled } from "@/lib/guest-ai/building-facts";
+import { buildingKey } from "@/lib/guest-ai/property-complex";
 import { isExternalRegional, regionalLivingStatement } from "@/lib/regional-situation";
 
 export async function fetchLivingDocument(
@@ -74,10 +76,55 @@ export async function fetchLivingDocument(
     } catch (e) {
       if (e instanceof GuestAiAbortedError) throw e;
     }
+    if (buildingFactsEnabled()) {
+      try {
+        items.unshift(...(await buildingFacts(db, turn.propertyId, new Date(), deps.signal)));
+      } catch (e) {
+        if (e instanceof GuestAiAbortedError) throw e;
+      }
+    }
     return { status: "available", propertyId: turn.propertyId, items };
   } catch (e) {
     if (e instanceof GuestAiAbortedError) throw e;
     throwIfAborted(deps.signal);
     return { status: "unavailable", reason: "lookup_failed" };
   }
+}
+
+/** Fatos recentes das unidades comprovadamente do mesmo prédio (mesma conta, endereço e bloco). */
+async function buildingFacts(db: ReturnType<typeof abortableDb>, propertyId: string, now: Date, signal: AbortSignal | undefined) {
+  const self = await db.from("properties").select(cols(BUILDING_PROPERTY_COLUMNS)).eq("id", propertyId).maybeSingle();
+  throwIfAborted(signal);
+  const own = (self.data ?? null) as { owner_id?: string | null; city?: string | null; address?: string | null } | null;
+  const key = own?.owner_id ? buildingKey(own.address, own.city) : null;
+  if (!own?.owner_id || !key) return [];
+  const res = await db
+    .from("ai_system_events")
+    .select(cols(BUILDING_FACT_COLUMNS))
+    .eq("tenant_id", own.owner_id)
+    .eq("event_type", BUILDING_FACT_EVENT)
+    .gte("created_at", new Date(now.getTime() - BUILDING_FACT_HOURS * 3_600_000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(30);
+  throwIfAborted(signal);
+  const events = (Array.isArray(res.data) ? res.data : []) as Array<{ id: string; property_id: string | null; metadata: { kind?: unknown; text?: unknown } | null; created_at: string }>;
+  const ids = [...new Set(events.flatMap((e) => (e.property_id ? [e.property_id] : [])))];
+  if (!ids.length) return [];
+  const props = await db.from("properties").select(cols(BUILDING_PROPERTY_COLUMNS)).in("id", ids);
+  throwIfAborted(signal);
+  const same = new Set(
+    ((Array.isArray(props.data) ? props.data : []) as Array<{ id: string; owner_id: string; city: string | null; address: string | null }>)
+      .filter((u) => u.owner_id === own.owner_id && buildingKey(u.address, u.city) === key)
+      .map((u) => u.id),
+  );
+  return events
+    .filter((e) => e.property_id && same.has(e.property_id) && typeof e.metadata?.kind === "string" && typeof e.metadata.text === "string")
+    .slice(0, BUILDING_FACT_MAX)
+    .map((e) => ({
+      id: `predio:${e.id}`,
+      category: "vizinhanca" as const,
+      statement: buildingFactStatement({ kind: e.metadata!.kind as string, text: e.metadata!.text as string, at: e.created_at }, now),
+      source: "team_instruction" as const,
+      approvedAt: e.created_at,
+    }));
 }

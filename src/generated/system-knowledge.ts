@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-31T18:25:00.539Z";
+export const GENERATED_AT = "2026-12-31T18:38:10.680Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1525,6 +1525,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/GuideAccessGate.tsx",
     "audience": [],
     "content_hash": "1a43778face7123eb6636f53377f99aa"
+  },
+  {
+    "doc_key": "rule:BUILDING_FACT_EVENT",
+    "kind": "rule",
+    "title": "Regra — BUILDING_FACT_EVENT",
+    "content": "FATOS DO DIA DO MESMO PRÉDIO (31/12/2026, titular: aproveitar, no prédio, o que a equipe já respondeu hoje). Puro.\n\nQuando a fala da equipe informa algo de agora que vale para o prédio todo, fica guardado um fato curto, sem pessoa,\nsem unidade e sem código. Por poucas horas, as outras unidades comprovadamente do mesmo prédio o recebem.",
+    "source_path": "src/lib/guest-ai/building-facts.ts",
+    "audience": [],
+    "content_hash": "1625a54a120f07514d22a44a6691e222"
   },
   {
     "doc_key": "rule:buildOccupancy",

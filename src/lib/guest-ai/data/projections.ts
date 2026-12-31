@@ -322,6 +322,9 @@ export const SENDER_PREF_SELECT = "channex_id, owner_id:payload->>owner_id, chan
 /** Cidade do imóvel (para os eventos da Home do guia). Posse conferida pelo `owner_id`. */
 export const PROPERTY_CITY_COLUMNS = ["id", "owner_id", "city", "country"] as const;
 /** Situação regional ATIVA (26/11/2026): só o que a IA precisa (sem autor nem conversa). */
+/** Fatos do dia do mesmo prédio: o endereço só serve para comprovar o prédio e nunca vai ao modelo. */
+export const BUILDING_PROPERTY_COLUMNS = ["id", "owner_id", "city", "address"] as const;
+export const BUILDING_FACT_COLUMNS = ["id", "property_id", "metadata", "created_at"] as const;
 export const REGIONAL_SITUATION_COLUMNS = ["id", "city", "kind", "neighborhoods", "ai_text", "starts_at", "expires_at"] as const;
 /**
  * Origem geográfica do imóvel para as ferramentas de consulta (lugares e rotas, 07/11/2026): coordenadas do

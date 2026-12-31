@@ -66,6 +66,12 @@ const blockOf = (u: ComplexUnit) => /\b(?:bloco|torre)\s+([a-z0-9]{1,4})\b/.exec
 
 const textOf = (u: ComplexUnit) => foldText(`${u.name ?? ""} ${u.shortDescription ?? ""}`);
 
+/** Mesmo prédio comprovado pelo cadastro: rua, número, cidade e bloco. `null` = endereço não agrupável. */
+export function buildingKey(address: string | null | undefined, city: string | null | undefined): string | null {
+  const key = addressKey(address, city);
+  return key ? `${key}|${blockOf({ address } as ComplexUnit) ?? ""}` : null;
+}
+
 /** `null` = sem outras unidades da conta no mesmo endereço (ou endereço não agrupável). */
 export function buildPropertyComplex(
   self: ComplexUnit,
