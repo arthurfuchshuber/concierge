@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-31T18:38:10.680Z";
+export const GENERATED_AT = "2026-12-31T21:16:25.667Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11445,7 +11445,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "90b3f85dc1c175304babdc69763c2271"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/contracts.ts:8234",
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:8235",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Custo técnico calculado em USD: soma das tentativas da chamada pelo preço do catálogo (falha sem consumo = 0;\ntentativa de resultado incerto = pior caso reservado). É o mesmo valor que vai ao livro de custos; não é cobrança.",
@@ -11454,7 +11454,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bf49993c1b46e3389cd4950cdbf10cf7"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/contracts.ts:9177",
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:9178",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "`tool_calls` (só quando a requisição ofereceu ferramentas): o modelo pediu consultas em vez de\nresponder; `toolCalls` traz os pedidos e `text`/`json` não são a resposta final.",
