@@ -89,7 +89,7 @@ describe("causa do texto padrão", () => {
     ["empty", said("  ")],
     ["protected_data", said("O código é 4321")],
     ["link", said("Veja https://x.y")],
-    ["too_long", said("a".repeat(701))],
+    ["too_long", said("a".repeat(3001))],
   ])("%s", async (cause, llm) => {
     expect(await generateDecisionReply(base, { llm: llm as never })).toEqual({ text: fallbackDecisionReply(base), source: "fallback", cause });
   });
