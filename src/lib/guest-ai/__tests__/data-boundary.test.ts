@@ -162,6 +162,8 @@ describe("F0 · fronteira de dados (varredura estática do módulo guest-ai/)", 
       "tools/google-maps.server.ts",
       "tools/google-places.ts",
       "tools/google-routes.ts",
+      // transporte público (31/12): puro; a rede segue no transporte do Maps
+      "tools/google-transit.ts",
       "tools/listing-read.ts",
       "tools/portfolio-search.ts",
       "tools/registry.ts",

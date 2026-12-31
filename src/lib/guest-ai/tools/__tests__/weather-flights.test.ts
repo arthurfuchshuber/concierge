@@ -120,6 +120,7 @@ describe("oferta das ferramentas e segredo", () => {
     expect(toolSpecsFor(CTX, externalToolAvailability()).map((t) => t.name)).toEqual([
       "search_city_places",
       "calculate_property_distance",
+      "get_transit_route",
       "get_weather_forecast",
     ]);
     expect(toolSpecsFor({ ...CTX, origin: null }, { weather: true, flights: false }).map((t) => t.name)).toEqual(["search_city_places"]);

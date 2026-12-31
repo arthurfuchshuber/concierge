@@ -122,6 +122,7 @@ describe("gerador da IA com ferramentas", () => {
     expect(seen[0]!.tools!.map((t) => t.name)).toEqual([
       "search_city_places",
       "calculate_property_distance",
+      "get_transit_route",
       "get_weather_forecast", // clima entra com as coordenadas do imóvel (Etapa 3); voos só com o segredo
     ]);
     expect(seen[0]!.toolChoice).toBe("auto");
