@@ -1,3 +1,4 @@
+import { AI_CORE_PRINCIPLES } from "@/lib/ai-principles";
 /**
  * Caso Marcelo (04/12/2026): pedido de reserva (Request to Book) pendente tratado como consulta aberta — a IA mandou
  * "concluir a reserva por aqui" e, depois, disse que a reserva "já está confirmada"; respostas prolixas e bajuladoras.
@@ -227,7 +228,9 @@ describe("poda de tom", () => {
   it("persona sem cerimônia, com concisão proporcional, sem panfletagem e sem cacofonia", () => {
     const all = personaPrinciples().map((p) => `${p.id}: ${p.guidance}`).join("\n");
     expect(all).not.toMatch(/hóspede ilustre/);
-    expect(all).toMatch(/short_by_default: Concisão proporcional obrigatória: a mensagem tem o tamanho do que a pessoa precisa agora, e fala curta recebe resposta curta/);
+    // M7.5.112: tamanho e forma ficam num princípio só, no núcleo comum
+    expect(AI_CORE_PRINCIPLES).toMatch(/comunique somente o necessário para avançar/);
+    expect(all).toMatch(/match_register: .*fala curta recebe resposta curta/);
     expect(all).toMatch(/no_unsolicited_sales_pitch: Responde ao que foi perguntado e acrescenta só o que muda a decisão/);
     expect(all).toMatch(/boutique_host: .*Nada de bajulação nem adjetivo vazio/);
     expect(all).toMatch(/no_support_catchphrases: .*nem fórmula que só oferece ajuda ou avisa que fica esperando/);
