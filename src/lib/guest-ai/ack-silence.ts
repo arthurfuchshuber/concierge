@@ -317,6 +317,21 @@ export function contactResumptionHours(entries: readonly HistoryEntry[]): number
   return hours >= RESUMPTION_MIN_HOURS ? Math.floor(hours) : null;
 }
 
+/** Linha comum aos caminhos que falam pela equipe quando a conversa está em andamento. */
+export const ONGOING_CONVERSATION_LINE = "Vocês estão no meio da conversa: continue dela, começando pelo conteúdo, sem novo cumprimento.";
+
+/** Falamos com o hóspede há pouco (IA, equipe ou automática)? Para as respostas que não passam pelo turno normal. */
+export function spokeToGuestRecently(
+  rows: ReadonlyArray<{ sender_type?: unknown; created_at?: unknown; is_internal_note?: unknown; delivery_status?: unknown }>,
+  now: Date,
+): boolean {
+  return rows.some((m) => {
+    if (m.sender_type === "guest" || m.is_internal_note || m.delivery_status === "failed") return false;
+    const at = Date.parse(String(m.created_at ?? ""));
+    return Number.isFinite(at) && at <= now.getTime() && now.getTime() - at <= GREETING_ECHO_WINDOW_MS;
+  });
+}
+
 const OPENING_GREETING = /^(?:ol[aá]|oi|bom dia|boa tarde|boa noite)(?=[\s,.!?]|$)/i;
 /** Nome logo depois do cumprimento ("Oi, Lara!", "Olá Ana e Pedro,"): só com inicial maiúscula e fechado por pontuação. */
 const OPENING_NAME = /^\s*,?\s*\p{Lu}[\p{L}'’-]*(?:\s+(?:(?:e|de|da|do|dos|das)\s+)?\p{Lu}[\p{L}'’-]*){0,3}(?=\s*(?:[,.!?\n]|$))/u;

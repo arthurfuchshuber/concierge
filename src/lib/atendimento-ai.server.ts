@@ -13,6 +13,7 @@
  *    situação da REGIÃO (e não um defeito do imóvel) ou o fim de uma já marcada? Na dúvida, nada (31/12/2026).
  * Falha do modelo ⇒ resultado seguro (sem envio / sem aviso / sem marcação). Nunca lança.
  */
+import { ONGOING_CONVERSATION_LINE, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { AI_TEAM_RELAY_PRINCIPLES } from "@/lib/ai-principles";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmMessage } from "@/lib/guest-ai/llm/contracts";
@@ -59,6 +60,8 @@ export interface InstructInput {
   /** Pergunta que a IA fez à equipe ao encaminhar (quando houver). */
   aiQuestion: string | null;
   instruction: string;
+  /** Falamos com o hóspede há pouco: segue a conversa, sem cumprimentar de novo. */
+  ongoing?: boolean;
   /** Pedir também o aprendizado duradouro. */
   teach: boolean;
   /** Senhas/códigos que não podem sair (exceto os que a própria equipe escreveu na instrução). */
@@ -75,6 +78,7 @@ export function buildInstructPrompt(i: InstructInput): LlmMessage[] {
   const system = [
     `Você é o concierge do imóvel "${i.propertyName}". A equipe deu uma instrução para você levar ao hóspede.`,
     AI_TEAM_RELAY_PRINCIPLES,
+    ...(i.ongoing ? [ONGOING_CONVERSATION_LINE] : []),
     "1) Leia a conversa. Se, depois da última mensagem do hóspede, a equipe já respondeu o ponto que a instrução trata, não envie nada (needs_reply=false). Envie só o que ainda está em aberto, sem repetir nem contradizer a equipe.",
     `2) Se for preciso responder, redija UMA mensagem com as suas palavras, a partir da instrução da equipe, curta, acolhedora e objetiva, sem Markdown, sem links, sem dizer que consultou a equipe e sem prometer o que a instrução não diz. ${languageLine(i.voice)}`,
     i.teach
@@ -111,7 +115,8 @@ export async function composeInstructedReply(i: InstructInput, deps: { llm?: Llm
     if (!r.ok || !r.json || typeof r.json !== "object") return null;
     const j = r.json as { needs_reply?: unknown; reply?: unknown; learning?: unknown };
     const raw = typeof j.reply === "string" ? j.reply : "";
-    const reply = shapeForVoice(raw, i.voice);
+    const shaped = shapeForVoice(raw, i.voice);
+    const reply = i.ongoing && shaped ? stripOpeningGreeting(shaped) : shaped;
     const needsReply = j.needs_reply === true && reply.length > 0 && reply.length <= 3000 && !/https?:\/\//i.test(raw);
     if (needsReply && forbidden.some((v) => reply.includes(v.trim()) || raw.includes(v.trim()))) return null;
     let learning: InstructResult["learning"] = null;
