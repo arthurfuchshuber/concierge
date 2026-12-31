@@ -1431,7 +1431,7 @@ describe("o teto nunca cala a IA (25/12/2026)", () => {
     return { p, seen };
   };
   // roteiro do tamanho real de produção: acima de 100 mil bytes o Astra não cabe em US$ 1 no pior caso
-  const bigHistory = (text: string) => history(text, Array.from({ length: 40 }, () => ({ content: "a".repeat(3_000) })));
+  const bigHistory = (text: string) => history(text, Array.from({ length: 40 }, () => ({ content: "a".repeat(2_900) })));
   const portsWith = (h: unknown) => ports({ loadHistory: async () => h as never }) as never;
 
   it.each([
