@@ -37,10 +37,6 @@ export class CredentialWriteError extends Error {
   }
 }
 
-export function isCredentialColumn(name: string): name is CredentialColumn {
-  return (CREDENTIAL_COLUMNS as readonly string[]).includes(name);
-}
-
 /**
  * Confere os campos de credencial presentes num patch/linha de `properties`. Lança `CredentialWriteError` se algum
  * for máscara estrutural ou tiver tipo incompatível (número, objeto etc.). `undefined`, `null` e "" são aceitos.

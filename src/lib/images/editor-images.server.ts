@@ -13,7 +13,6 @@ import { openHandle, sealHandle } from "./editor-image-handles.server";
 import { isSignedPlacePhotoUrl } from "@/lib/place-photo-sign";
 
 export const EDITOR_IMAGE_FIELDS = ["hero_image_url", "gallery_images", "theme_images"] as const;
-export type EditorImageField = (typeof EDITOR_IMAGE_FIELDS)[number];
 // Mídias de acesso e logo: seguem na assinatura legada (lista fechada de gravação), mas com o mesmo cuidado de preservação.
 export const LEGACY_EDITOR_FIELDS = ["checkin_media", "gate_media", "lock_media", "brand_logo_url"] as const;
 export const RECONCILED_FIELDS = [...EDITOR_IMAGE_FIELDS, ...LEGACY_EDITOR_FIELDS] as const;
@@ -47,10 +46,6 @@ export function handleOf(value: string): string | null {
   if (a) return a[1];
   const b = FRAGMENT_RE.exec(value);
   return b ? b[1] : null;
-}
-
-export function isUnavailableMarker(value: unknown): boolean {
-  return typeof value === "string" && UNAVAILABLE_RE.test(value);
 }
 
 export class EditorImageError extends Error {

@@ -1,7 +1,7 @@
 /**
  * M7.5.19 (P0a), incidente de 24/12/2026 (consulta sem reserva): nenhuma leitura por palavras abre cartão de saída
  * tardia / entrada antecipada sozinha. Guardas no ponto único de execução (`openHumanDecision`) e plano B sem
- * autoridade. Oráculo G1–G20 do parecer do GPT; mutantes em tools/m7519-mutantes.mjs. Dados sintéticos.
+ * autoridade. Oráculo G1–G20 do parecer do GPT. Dados sintéticos.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";

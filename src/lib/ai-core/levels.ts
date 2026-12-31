@@ -13,15 +13,6 @@ import type { ModelSpec, NativeEffort } from "./catalog";
 export type IntelligenceLevel = "L0" | "L1" | "L2" | "L3" | "L4";
 export type LevelRequest = IntelligenceLevel | "auto";
 
-/** Intenção de cada nível (contrato semântico). */
-export const LEVEL_INTENT: Readonly<Record<IntelligenceLevel, string>> = Object.freeze({
-  L0: "execução mínima, simples e econômica",
-  L1: "baixa complexidade",
-  L2: "complexidade intermediária",
-  L3: "alta complexidade",
-  L4: "capacidade máxima disponível no modelo escolhido",
-});
-
 const TABLE: Readonly<Record<ModelSpec["vendor"], Readonly<Record<IntelligenceLevel, NativeEffort>>>> = Object.freeze({
   google: Object.freeze({ L0: "low", L1: "low", L2: "medium", L3: "high", L4: "high" }),
   openai: Object.freeze({ L0: "low", L1: "medium", L2: "medium", L3: "high", L4: "max" }),

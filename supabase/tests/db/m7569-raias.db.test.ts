@@ -9,8 +9,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { as, psql, startDb, stopDb } from "./harness";
 
-// M7569_SQL: usado só pelo executor de mutantes (tools/m7569-mutantes.mjs).
-const SQL = readFileSync(process.env.M7569_SQL ?? join(process.cwd(), "supabase/propostas/004_raias_de_atendimento.sql"), "utf8")
+const SQL = readFileSync(join(process.cwd(), "supabase/propostas/004_raias_de_atendimento.sql"), "utf8")
   .replace(/^create extension.*$/m, "")
   .replace("interval '55 seconds'", "interval '3 seconds'");
 const FAKES = `

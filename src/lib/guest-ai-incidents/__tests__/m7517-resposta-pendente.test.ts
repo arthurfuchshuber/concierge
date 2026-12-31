@@ -1,6 +1,6 @@
 /**
  * M7.5.17 · etapa C — a pergunta que ficou sem resposta por falha da IA sai da fila quando é respondida (oráculo C1 a
- * C12). Banco falso em memória com chave única; mutantes em tools/m7517c-mutantes.mjs.
+ * C12). Banco falso em memória com chave única.
  */
 import { describe, expect, it } from "vitest";
 import {

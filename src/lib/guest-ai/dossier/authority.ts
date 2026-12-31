@@ -24,8 +24,6 @@
  */
 import type { Known } from "./contracts";
 
-export const AUTHORITY_VERSION = "authority.2026-11-03.1";
-
 export const SOURCE_CLASSES = [
   "official_property_record",
   "official_reservation",

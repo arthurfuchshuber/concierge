@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-31T21:13:37.194Z";
+export const GENERATED_AT = "2026-12-31T21:31:33.057Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5226,15 +5226,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c70893245a27c46b2c5fd788c6389000"
   },
   {
-    "doc_key": "rule:IssueCode",
-    "kind": "rule",
-    "title": "Regra — IssueCode",
-    "content": "MEDIÇÃO DE QUALIDADE DA IA (14/11/2026). Módulo PURO: sem banco, rede ou modelo. Serve para (1) auditar respostas\njá enviadas (histórico) e (2) pontuar o replay de conversas reais. Detecta os vícios que o titular proibiu:\nfrase pronta de SAC, terceira pessoa sobre a equipe, \"registrando internamente\", promessa de prazo, tag crua,\ncredencial em texto, cumprimento repetido e excesso de exclamação. NÃO decide nada em produção.",
-    "source_path": "src/lib/guest-ai/quality/reply-quality.ts",
-    "audience": [],
-    "content_hash": "f62aaa788ce861d803fa0398c768b4fa"
-  },
-  {
     "doc_key": "rule:issueCredentialGrant",
     "kind": "rule",
     "title": "Regra — issueCredentialGrant",
@@ -8403,15 +8394,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "652134dec458e8f09478293f62bfe2a3"
   },
   {
-    "doc_key": "rule:reconcileHistoricalReservationsFromCsv",
-    "kind": "rule",
-    "title": "Regra — reconcileHistoricalReservationsFromCsv",
-    "content": "Preenche as reservas antigas. Idempotente: quem já tem `amount` não é tocado. `overwrite` refaz só as reservas do\niCal (`source = 'airbnb'`); as da Channex com valor nunca são sobrescritas.",
-    "source_path": "src/lib/airbnb-csv-payout-backfill.server.ts",
-    "audience": [],
-    "content_hash": "1fdd255adc81b736a0b41a885ca1d8de"
-  },
-  {
     "doc_key": "rule:ReconcileOptions",
     "kind": "rule",
     "title": "Regra — ReconcileOptions",
@@ -9861,15 +9843,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bf3d0bdec10bc25094d6f034a00078e6"
   },
   {
-    "doc_key": "rule:SectionGroup",
-    "kind": "rule",
-    "title": "Regra — SectionGroup",
-    "content": "Agrupa Sections colapsáveis permitindo apenas uma aberta por vez.\nPor padrão é não controlado (guarda o próprio estado). Passando `openId` +\n`onOpenIdChange`, quem chama passa a decidir qual seção fica aberta — usado\nquando algo de fora precisa abrir uma seção específica (ex.: validação de\nformulário abrindo a seção com o campo inválido e rolando até ele).",
-    "source_path": "src/components/editor/Section.tsx",
-    "audience": [],
-    "content_hash": "6a2193bf9ba397b363b2f989f892d79e"
-  },
-  {
     "doc_key": "rule:SectionLabel",
     "kind": "rule",
     "title": "Regra — SectionLabel",
@@ -10482,7 +10455,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "06b26e2dac7031c8f2c9392b95e69f2f"
   },
   {
-    "doc_key": "rule:src/components/dashboard/CleaningProviderAvatar.tsx:5799",
+    "doc_key": "rule:src/components/dashboard/CleaningProviderAvatar.tsx:5362",
     "kind": "rule",
     "title": "Regra em CleaningProviderAvatar.tsx",
     "content": "Linha \"Prestador\" do cartão do Kanban (CleaningInlineEditor): o NOME do\nprestador dentro da moldura editável padrão (07/11/2026), justa ao texto e\ncom reticências quando não couber.",
@@ -10491,7 +10464,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e74302e5218df5f4a09ae292de785f19"
   },
   {
-    "doc_key": "rule:src/components/dashboard/CleaningProviderAvatar.tsx:6030",
+    "doc_key": "rule:src/components/dashboard/CleaningProviderAvatar.tsx:5593",
     "kind": "rule",
     "title": "Regra em CleaningProviderAvatar.tsx",
     "content": "Só a janela \"Limpezas Realizadas\" passa isto (08/10/2026):\n\"raised\" = quem pode trocar o prestador (botão com relevo);\n\"plain\" = quem não pode (só a letra, sem fundo e sem toque).\nSem a prop, o avatar é igual ao de sempre em todo o sistema.",
@@ -10509,7 +10482,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2919eb94ab2ed378e3f885da17b35315"
   },
   {
-    "doc_key": "rule:src/components/dashboard/filter-panel.tsx:26673",
+    "doc_key": "rule:src/components/dashboard/filter-panel.tsx:26230",
     "kind": "rule",
     "title": "Regra em filter-panel.tsx",
     "content": "Botões rápidos PRÓPRIOS da janela (padrão \"Ir para\", 18/11/2026): cada janela de calendário leva só os\nseus. Ex.: Financeiro = \"Próximos 7 dias\" e \"Este mês\". Sem a prop vale o conjunto de sempre.",
@@ -10518,7 +10491,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6862779bdedaa5f72b0cfef13f491e21"
   },
   {
-    "doc_key": "rule:src/components/dashboard/filter-panel.tsx:37406",
+    "doc_key": "rule:src/components/dashboard/filter-panel.tsx:36963",
     "kind": "rule",
     "title": "Regra em filter-panel.tsx",
     "content": "Atalhos SEMPRE numa linha só (pedido explícito, 02/10/2026, print do\nquadrante \"Nova limpeza\": \"seguir a mesma linha desta regra\" — a das\nreticências). Onde o calendário fica mais estreito que o painel de\nFiltros, \"Depois de amanhã\" descia para uma segunda linha; com isto os\ndois primeiros mantêm a largura e o último corta com reticências.\nDesligado por padrão: nos quadrantes de largura cheia nada muda.",
@@ -11616,15 +11589,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "91f53b5ebefe7bf29aa5d6a21dc3596d"
   },
   {
-    "doc_key": "rule:src/lib/airbnb-csv-payout-backfill.server.ts:0",
-    "kind": "rule",
-    "title": "Regra em airbnb-csv-payout-backfill.server.ts",
-    "content": "FINANCEIRO RETROATIVO PELO CSV DO AIRBNB (25/12/2026, pedido do titular).\n\nAs reservas que entraram só pelo iCal (`source = 'airbnb'`) não têm valores. Este módulo lê o CSV oficial de\ntransações pagas (Ganhos > Pago > Exportar CSV) e preenche essas reservas, cruzando pelo código de confirmação.\n\nComo o CSV real funciona (conferido em 25/12/2026 contra reservas que já tinham os valores da Channex):\n- linha \"Reserva\": `Valor` é o total LÍQUIDO da reserva (anfitrião + coanfitrião), já sem a comissão;\n `Ganhos brutos` = Valor + Taxa de serviço. Só aparece no CSV do ANFITRIÃO do anúncio;\n- linha \"Cota do coanfitrião\": NEGATIVA no CSV do anfitrião (o que saiu para o coanfitrião) e POSITIVA no CSV do\n coanfitrião (o que ele recebeu). No CSV do coanfitrião não existe o total da reserva;\n- `Pago` só vem na linha \"Payout\", que é a transferência bancária (pode somar várias reservas): não é por reserva;\n- resolução e ajuste não são valor da estadia: ficam fora do total e são só contados.\n\nPor isso uma reserva só é gravada quando a linha \"Reserva\" está no arquivo. Com apenas a cota do coanfitrião, o\ntotal é desconhecido e a reserva vai para `cohostShareOnlyCodes` (falta o CSV do anfitrião), sem gravar nada.",
-    "source_path": "src/lib/airbnb-csv-payout-backfill.server.ts",
-    "audience": [],
-    "content_hash": "0314a47bf13d5d16fe3a873098f9c788"
-  },
-  {
     "doc_key": "rule:src/lib/airbnb-delivery-check.server.ts:0",
     "kind": "rule",
     "title": "Regra em airbnb-delivery-check.server.ts",
@@ -12309,7 +12273,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9157539ef8836abd69eda8e4c0d90aa2"
   },
   {
-    "doc_key": "rule:src/lib/channel-statement-file.server.ts:7558",
+    "doc_key": "rule:src/lib/channel-statement-file.server.ts:7541",
     "kind": "rule",
     "title": "Regra em channel-statement-file.server.ts",
     "content": "`not_in_file`: o extrato tem e o arquivo não. `notice_not_in_file`: aviso que o arquivo não trouxe. `notice_amount`: o arquivo trouxe outro valor.",
@@ -14433,7 +14397,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d2a9877697bdba3313691e04c9f8b926"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:6670",
+    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:6464",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Teto diário POR ANÚNCIO (15/11/2026; substitui o teto global único). O teto da CONTA é a soma dos tetos dos anúncios\ndela com a IA ligada (calculada no banco, `guest_ai_claim_turn`); um anúncio pode passar do próprio teto\nenquanto a conta tiver folga, até `TURN_LISTING_BURST_FACTOR`× o teto dele. Contas nunca dividem orçamento.\nExceção por anúncio: `property_listing_raw_data.ai_daily_cost_limit_usd`.",
@@ -14856,7 +14820,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "58332f82aa4d6da83665070482d61a34"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-mentions.ts:70079",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-mentions.ts:70011",
     "kind": "rule",
     "title": "Regra em unit-mentions.ts",
     "content": "M7.5.60: nomes acusados só porque a leitura por palavra achou que são acomodação, quando `text_unit_unverified` não\ntem nenhum outro motivo. Vazio ⇒ nada a reler. Mesma regra de memória de `rejected`.",
@@ -17383,15 +17347,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/permissions/useAccessEnv.ts",
     "audience": [],
     "content_hash": "0d8a943aa6f38c34ec6e8c17a8f76499"
-  },
-  {
-    "doc_key": "rule:useCleaningProviderName",
-    "kind": "rule",
-    "title": "Regra — useCleaningProviderName",
-    "content": "Nome do prestador atribuído a esta limpeza (null = ainda \"?\"). Usado na\njanela de limpezas para não repetir o nome quando quem concluiu é o próprio\nprestador (07/11/2026).",
-    "source_path": "src/components/dashboard/CleaningProviderAvatar.tsx",
-    "audience": [],
-    "content_hash": "65647b9b738c73fd621cbe42f1033b13"
   },
   {
     "doc_key": "rule:useConversationStay",

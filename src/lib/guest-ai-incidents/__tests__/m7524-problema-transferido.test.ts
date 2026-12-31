@@ -1,6 +1,6 @@
 /**
  * M7.5.24 · etapa 4 — devolver a conversa à IA não devolve o problema aberto. Banco falso em memória com chave única em
- * `ai_system_events`, como a tabela real; mutantes em tools/m7524e4-mutantes.mjs.
+ * `ai_system_events`, como a tabela real.
  */
 import { describe, expect, it } from "vitest";
 import { concludeCase, listOpenCases } from "@/lib/guest-ai-incidents/closure.server";

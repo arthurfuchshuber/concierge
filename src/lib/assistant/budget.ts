@@ -1,9 +1,4 @@
-// ORÇAMENTO DO ASSISTENTE DO PAINEL (decisão do titular, 02/12/2026). Parte PURA: sem rede, sem banco.
-// Teto diário base por conta, elástico até 3x para absorver pico (fechamento de mês, auditoria pesada, crise).
-// Esgotado o teto elástico o turno não chama o modelo e a pessoa recebe a situação, sem erro.
-// (Comentários de linha de propósito: bloco longo em `src/lib` entra na base do Assistente do Painel.)
 
-export const ASSISTANT_DEFAULT_DAILY_LIMIT_USD = 2.5;
 export const ASSISTANT_ELASTIC_FACTOR = 3;
 
 export type AssistantBudgetState = { limitUsd: number; elasticCapUsd: number; spentUsd: number };
@@ -24,11 +19,6 @@ export function budgetExhaustedMessage(s: AssistantBudgetState): string {
     "Por isso não vou consultar o modelo agora, e nada foi feito ou alterado. O painel segue funcionando normalmente.",
     "O orçamento zera à meia-noite (UTC), ou o titular da conta pode ajustar o teto diário.",
   ].join("\n\n");
-}
-
-// Aviso curto quando o turno está usando a margem elástica (acima do teto base, abaixo do teto elástico).
-export function budgetElasticNotice(s: AssistantBudgetState): string {
-  return `Uso da margem extra do Assistente hoje: ${usd(s.spentUsd)} de ${usd(s.elasticCapUsd)}.`;
 }
 
 // Código de pessoa de uma tela de imóvel (`/admin/properties/<uuid>`), só se o imóvel está no alcance da pessoa.

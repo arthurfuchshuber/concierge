@@ -42,12 +42,6 @@ export const LISTING_TIERS: readonly ListingTier[] = [
   { upTo: null, unitCents: 8_800, flatCents: 0 },
 ];
 
-export function tierIndexFor(count: number): number {
-  const n = Math.max(1, Math.floor(count));
-  const idx = LISTING_TIERS.findIndex((t) => t.upTo == null || n <= t.upTo);
-  return idx < 0 ? LISTING_TIERS.length - 1 : idx;
-}
-
 /**
  * Condição comercial negociada para uma conta (Admin SaaS). Sem condição = tabela oficial.
  *  - `unitCents`: valor fixo por anúncio (sai da tabela por faixas).

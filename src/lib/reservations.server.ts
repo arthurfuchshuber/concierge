@@ -39,17 +39,3 @@ export function classifyCalendarPeriod(row: CalendarPeriodRow): CalendarPeriodTy
 export function isRealReservation(row: CalendarPeriodRow): boolean {
   return classifyCalendarPeriod(row) === "reservation";
 }
-
-export function isAllowedGuidePeriod(rows: CalendarPeriodRow[], checkin: string, checkout: string) {
-  if (checkout <= checkin) return { matched: false as const };
-
-  for (const row of rows) {
-    const type = classifyCalendarPeriod(row);
-    if (type !== "reservation") continue;
-    if (row.checkin_date === checkin && row.checkout_date === checkout) {
-      return { matched: true as const, type };
-    }
-  }
-
-  return { matched: false as const };
-}

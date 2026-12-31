@@ -1,6 +1,6 @@
 /**
  * M7.5.30 — o tipo do pedido é o que a IA declarou; o código confere fatos e não reclassifica por palavras.
- * Dados sintéticos; mutantes em tools/m7530-mutantes.mjs.
+ * Dados sintéticos.
  */
 import { describe, expect, it, vi } from "vitest";
 import { buildDecisionQuestion, stayTimeFact, writtenTimes } from "@/lib/guest-ai-decision";

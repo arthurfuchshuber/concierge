@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import { AUTONOMOUS_HANDOFF_REASON, autonomousPropertyAllowed, requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { CONTINGENCY_REASONS, contingencyReason } from "@/lib/guest-ai/contingency";
 import { isSameProblem } from "@/lib/handoff-alert";
-import { classifyHandoff } from "@/lib/guest-ai/quality/reply-quality";
 
 const ON = { GUEST_AI_AUTONOMOUS: "on" };
 const REQ = { surface: "guide_chat" as const, conversationId: "c1", messageId: "m1", expectedOwnerId: "o1" };
@@ -141,9 +140,6 @@ describe("slot autônomo · projeção da cadeia para o canal", () => {
       const all = [...CONTINGENCY_REASONS];
       expect(all).toHaveLength(15);
       for (const a of all) for (const b of all) expect(isSameProblem(a, b), `${a} × ${b}`).toBe(true);
-      for (const c of ["time", "review", "cost", "technical"] as const) expect(classifyHandoff(contingencyReason(c)), c).toBe("technical_failure");
-      // M7.5.70: calar por escolha não é falha técnica
-      expect(classifyHandoff(contingencyReason("silence"))).not.toBe("technical_failure");
     });
   });
   it("falha da geração com mensagem só de cortesia: silêncio e equipe avisada com o motivo padrão", async () => {

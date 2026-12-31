@@ -26,8 +26,6 @@ import { extractMentionedDates } from "@/lib/guest-ai/calendar-occupancy";
 import { withoutAmountsAndDates } from "./monetary-output";
 import type { TurnUnitRegistry, UnitPeriod, UnitRegistryEntry } from "./unit-registry";
 
-export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.8";
-
 export const UNIT_BLOCKS = [
   "text_unit_unverified",
   "text_unit_not_offerable",

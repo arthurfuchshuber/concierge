@@ -1,7 +1,4 @@
 import { createHash } from "node:crypto";
-
-/** Guarda mínima dos documentos fiscais: 60 meses (decisão D-14, 14/11/2026). */
-export const RETENTION_MONTHS = 60;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const FISCAL_BUCKET = "fiscal-documents";
 export const FILE_URL_TTL_SECONDS = 60;
