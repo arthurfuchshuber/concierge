@@ -788,6 +788,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
         const ran: ToolCallOutcome[] = pending.length === 0 ? [] : await executeToolCalls(pending, toolCtx!, {
           http: deps.toolHttp ?? productionMapsHttp,
           external: deps.toolExternal ?? productionExternalHttp,
+          cost: deps.cost,
           signal,
           remainingMs: () => deps.remainingMs() - TURN_FINAL_CALL_RESERVE_MS,
           callCounts,

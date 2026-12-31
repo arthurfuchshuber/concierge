@@ -36,11 +36,10 @@ describe("caminhos de chamada à IA", () => {
       "lib/ai-core/providers/lovable-gateway.server.ts",
     ]);
     // endpoints de modelo só por esses dois caminhos (nenhum outro provedor de IA é chamado direto)
-    expect(
-      using(
-        /api\.openai\.com|generativelanguage\.googleapis\.com|api\.anthropic\.com|openrouter\.ai/,
-      ),
-    ).toEqual([]);
+    expect(using(/api\.openai\.com|api\.anthropic\.com|openrouter\.ai/)).toEqual([]);
+    // busca com o Google (31/12): única chamada direta, no transporte das ferramentas e sempre pela chamada medida
+    expect(using(/generativelanguage\.googleapis\.com/)).toEqual(["lib/guest-ai/tools/external-http.server.ts"]);
+    expect(code(path.join(SRC, "lib/guest-ai/tools/external-http.server.ts"))).toMatch(/\bmeteredFetch\(/);
   });
 
   it("quem usa o endereço da chamada medida usa `meteredFetch`, nunca `fetch` direto nesse endereço", () => {
