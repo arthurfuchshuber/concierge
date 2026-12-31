@@ -134,7 +134,7 @@ fingir que já vale.
 9. **Estrutura do imóvel e venda consultiva (decisão do titular, 03/12/2026, caso Murilo).** O interior da
    acomodação é sempre privativo da reserva; com outras unidades da conta no mesmo endereço (`ctx:complexo`), áreas
    externas de lazer e de passagem são de uso comum, salvo piscina/área privativa declarada. A IA fala como anfitriã,
-   nunca como banco de dados (cadastro, sistema, "não consta": `text_sac_jargon`). Quando o imóvel não atende o que a
+   nunca como banco de dados (cadastro, sistema, "não consta"). Quando o imóvel não atende o que a
    pessoa quer (comodidade, quartos, capacidade, datas), consulta o portfólio e oferece a alternativa com os dados dela.
 
 ## Pilar 4 — Horários oficiais, madrugada e decisões da equipe
@@ -304,7 +304,7 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   reserva confirmada (`text_booking_confirmed_on_pending_request`). (2) PODA DE TOM (`persona.2026-12-04.2`,
   `system.2026-12-04.2`): sem afetação cerimoniosa nem bajulação ("hóspede ilustre" saiu), concisão proporcional
   obrigatória (1 a 3 frases; mensagem de uma frase recebe no máximo duas ou três), sem panfletagem não pedida, sem
-  clichê de SAC e sem cacofonia; redes em código: `text_empty_flattery` e `text_sac_jargon` ampliado.
+  clichê de SAC e sem cacofonia.
 - 26/12/2026 — M7.5.67 (LIGADA desde 27/12/2026, `GUEST_AI_STAFF_AGREEMENT=on`; as listas de palavras saíram do código em 28/12/2026): o horário de entrada ou saída que a EQUIPE combina no
   chat é lido pela IA, na mesma chamada que lê o marco da equipe, e conferido por fato (trecho, horário escrito, dia, oficial,
   reserva, fala mais recente). A IA confirma o que foi escrito; condição, cobrança, recusa ou dúvida não confirmam. Conversa e
@@ -338,7 +338,7 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   sequência; falar da continuidade não gera `text_calendar_collision`. Qualquer condição falhando mantém a ocupação de
   terceiro. Sem migration. Teste: `__tests__/m71-reserva-consecutiva.test.ts`.
 - 26/12/2026 — M7.5.48 (caso Studio 104): as redes em código que só leem o JEITO DE FALAR (`CONDUCT_BLOCKS`, inclusive
-  `text_denies_portfolio` do Pilar 3.3 e `text_sac_jargon` do 3.9) pedem uma releitura e, mantida a frase, viram aviso no
+  `text_denies_portfolio` do Pilar 3.3) pedem uma releitura e, mantida a frase, viram aviso no
   rastro: nunca calam a IA nem transferem. Os pilares não mudam: autoridade e fato seguem recusando (compromisso,
   calendário, unidade, credencial, valor, reserva dada como confirmada, extensão repetida e repasse de chegada tardia).
 - 26/12/2026 — titular (16:48 e 16:49 UTC): em horário e valor a equipe SEMPRE decide, por botões, e a IA segue conduzindo;

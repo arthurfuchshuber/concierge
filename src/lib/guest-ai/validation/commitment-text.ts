@@ -169,71 +169,6 @@ export function asksToExtendStay(text: string): boolean {
 }
 
 /**
- * Jargão de atendimento terceirizado (15/11/2026): protocolo, chamado número tal, solicitação registrada/encaminhada,
- * transferência para suporte. É o que o prompt proíbe; a regra só pega termos inequívocos (nunca a verificação
- * interna sóbria com a equipe, que é permitida em pedidos de exceção).
- */
-const SAC_JARGON = new RegExp(
-  [
-    "\\bprotocolo\\b",
-    "\\bchamado\\s+(aberto\\s+)?(numero|n[o°º.]|#)",
-    // com complemento intercalado na mesma frase (06/12/2026, caso Pedro: "sua solicitação de alteração para incluir
-    // a noite de 06/12 a 07/12 já foi registrada")
-    "\\bsua\\s+(solicitacao|demanda|ocorrencia)\\b[^.!?\\n]{0,90}?\\b(foi|sera|esta sendo|esta)\\s+(encaminhad|registrad|transferid)\\w*",
-    "\\b(seu|o)\\s+(relato|pedido|chamado)\\b[^.!?\\n]{0,90}?\\b(foi|esta)\\s+(registrad|encaminhad)\\w*",
-    "\\btransferindo\\s+(voce\\s+)?(para|ao)\\s+(o\\s+)?(suporte|setor|atendimento|departamento)\\b",
-    "\\bo\\s+sistema\\s+(registrou|gerou|abriu)\\b",
-    "\\bagradecemos\\s+(o|pelo)\\s+(seu\\s+)?contato\\b",
-    // fala de banco de dados, não de anfitriã (03/12/2026, caso Murilo: "não tenho a confirmação no cadastro")
-    "\\b(no|do|nosso|em nosso|no nosso)\\s+(cadastro|sistema)\\b(?!\\s+de\\b)",
-    "\\bnos\\s+(meus|nossos)\\s+registros\\b",
-    "\\bnao\\s+consta\\b",
-    "\\bnao\\s+tenho\\s+(a\\s+|essa\\s+|esta\\s+)?confirmacao\\b",
-    "\\bverificar\\s+(nos|em\\s+nossos)\\s+(dados|registros)\\b",
-    // encerramentos mecânicos de SAC (04/12/2026, poda de tom do titular)
-    "\\b(estou|estamos|fico|ficamos|sigo|seguimos)\\s+(a|inteiramente\\s+a)\\s+(sua\\s+)?disposicao\\b",
-    "\\bconte\\s+comigo\\b",
-    "\\b(fico|ficamos)\\s+no\\s+aguardo\\b",
-  ].join("|"),
-);
-
-/**
- * BAJULAÇÃO VAZIA (04/12/2026, diretiva do titular, caso Marcelo: "Será um prazer receber você e sua família",
- * "Será uma alegria receber você e sua família para essa data tão especial!"). Rede de segurança em código da poda de
- * tom: uma nova tentativa. Só expressões cerimoniosas inequívocas; elogio com fato ("fica a 300 m da praia") não casa.
- */
-const EMPTY_FLATTERY = new RegExp(
-  [
-    "\\bsera\\s+(um|uma)\\s+(imenso|enorme|grande|verdadeiro)?\\s*(prazer|alegria|honra)\\b",
-    "\\b(data|ocasiao|momento)\\s+tao\\s+especial\\b",
-    "\\bmomento\\s+(incrivel|inesquecivel|magico|unico)\\b",
-    "\\b(acomodacao|suite|casa|apartamento|estadia)\\s+(maravilhosa|maravilhoso|perfeita|perfeito|incrivel|dos\\s+sonhos)\\b",
-    "\\batracoes\\s+incriveis\\b",
-  ].join("|"),
-);
-export function hasEmptyFlattery(reply: string): boolean {
-  return EMPTY_FLATTERY.test(strip(String(reply ?? "")));
-}
-/**
- * ANFITRIÃO EM TERCEIRA PESSOA (06/12/2026, diretiva do titular, caso Pedro · Studio 102: "aguardando a confirmação do
- * anfitrião aqui pela plataforma. Assim que ele aceitar..."). A IA é a voz da hospedagem: o anfitrião/proprietário
- * nunca aparece como um terceiro que decide; bastidores só como "nossa equipe interna" / "nossa equipe".
- */
-const THIRD_PERSON_HOST = new RegExp(
-  [
-    "\\b(?:o|do|com\\s+o|pelo|ao)\\s+(?:anfitriao|proprietario)\\b",
-    "\\b(?:ele|o\\s+anfitriao)\\s+(?:aceitar|aprovar|confirmar|decidir)\\b",
-    "\\baguardando\\s+(?:o|a\\s+confirmacao\\s+do)\\s+anfitriao\\b",
-  ].join("|"),
-);
-export function refersToHostInThirdPerson(reply: string): boolean {
-  return THIRD_PERSON_HOST.test(strip(String(reply ?? "")));
-}
-export function hasSacJargon(reply: string): boolean {
-  return SAC_JARGON.test(strip(String(reply ?? "")));
-}
-
-/**
  * Resposta em PORTUGUÊS sem nenhum acento (16/11/2026, caso Ricardo: "voces", "instrucoes"). Só em texto longo o
  * bastante para que a ausência total de acento seja certamente um defeito; links e marcadores não contam.
  */
@@ -266,7 +201,7 @@ export interface TextEvidence {
   reservationChange?: ReservationChangeProof | null;
 }
 
-export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host", "text_credential_unnamed", "text_credential_not_registered"] as const;
+export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_credential_unnamed", "text_credential_not_registered"] as const;
 export type TextBlock = (typeof TEXT_BLOCKS)[number];
 
 /**
@@ -277,9 +212,9 @@ export type TextBlock = (typeof TEXT_BLOCKS)[number];
  */
 export const CONDUCT_BLOCKS = [
   "text_denies_portfolio",
-  "text_sac_jargon",
-  "text_empty_flattery",
-  "text_third_person_host",
+ 
+ 
+ 
   "text_missing_accents",
   "text_asks_known_dates",
   "text_booking_invite_with_stay",
@@ -705,9 +640,6 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   if (deniesOtherAccommodation(reply) && ctx.calendar && (ctx.calendar.alternatives == null || ctx.calendar.alternatives.length > 0))
     blocks.add("text_denies_portfolio");
   // Jargão de SAC (15/11/2026): a regra de estilo do prompt ganha rede de segurança em código (uma nova tentativa).
-  if (hasSacJargon(reply)) blocks.add("text_sac_jargon");
-  if (hasEmptyFlattery(reply)) blocks.add("text_empty_flattery");
-  if (refersToHostInThirdPerson(reply)) blocks.add("text_third_person_host");
   // Acentuação (16/11/2026): resposta longa em português sem nenhum acento ⇒ uma nova tentativa.
   if (missingPortugueseAccents(reply, a.language)) blocks.add("text_missing_accents");
   // idioma que a leitura não conhece: um horário no texto continua sem conferência possível

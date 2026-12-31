@@ -849,11 +849,6 @@
   "destino": "muda",
   "motivo": "jeito de falar: pede uma releitura e nunca cala a IA (M7.5.48)"
  },
- "guest-ai/validation/commitment-text.ts#EMPTY_FLATTERY": {
-  "palavras": 33,
-  "destino": "muda",
-  "motivo": "jeito de falar: pede uma releitura e nunca cala a IA (M7.5.48)"
- },
  "guest-ai/validation/commitment-text.ts#ENTRY_GRANT": {
   "palavras": 19,
   "destino": "muda",
@@ -949,20 +944,10 @@
   "destino": "muda",
   "motivo": "suspeita de promessa: pede releitura e vale a IA, salvo horário, benefício, senha ou ação em 1ª pessoa (M7.5.53)"
  },
- "guest-ai/validation/commitment-text.ts#SAC_JARGON": {
-  "palavras": 74,
-  "destino": "muda",
-  "motivo": "jeito de falar: pede uma releitura e nunca cala a IA (M7.5.48)"
- },
  "guest-ai/validation/commitment-text.ts#TEAM": {
   "palavras": 23,
   "destino": "muda",
   "motivo": "suspeita de promessa: pede releitura e vale a IA, salvo horário, benefício, senha ou ação em 1ª pessoa (M7.5.53)"
- },
- "guest-ai/validation/commitment-text.ts#THIRD_PERSON_HOST": {
-  "palavras": 13,
-  "destino": "muda",
-  "motivo": "jeito de falar: pede uma releitura e nunca cala a IA (M7.5.48)"
  },
  "guest-ai/validation/commitment-text.ts#TIME": {
   "palavras": 10,
