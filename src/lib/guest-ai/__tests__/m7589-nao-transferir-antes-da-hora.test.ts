@@ -11,8 +11,6 @@ import { isProblemHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import { PROBLEM_STILL_OPEN_NOTE } from "@/lib/guest-ai/policy/team-topic";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
-import { HANDOFF_TOOL } from "@/lib/ai-core/elasticity";
-import { searchWeb } from "@/lib/guest-ai/tools/web-search";
 import { diagnosisNeedsTeam, VISUAL_CATEGORIES } from "@/lib/guest-ai/vision/analyzer";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { generateGuestAiTurn, type GenerationTrace, type TurnGenerateDeps } from "@/lib/guest-ai/turn/generate.server";
@@ -23,18 +21,13 @@ describe("uma definição só", () => {
   const reader = (replyFailed = false) =>
     String(buildDetectorMessages({ trigger: "guest", messages: [], open: [], recentlyResolved: [], entry: "unknown", replyFailed })[0]!.content);
   it("quem responde e quem lê as ocorrências recebem o mesmo texto", () => {
-    expect(buildSystemPrompt("airbnb", undefined, { phase: "in_stay" })).toContain(PROBLEM_NEEDS_TEAM);
+    expect(buildSystemPrompt("airbnb", { phase: "in_stay" })).toContain(PROBLEM_NEEDS_TEAM);
     expect(reader()).toContain(PROBLEM_NEEDS_TEAM);
     // a IA falhou: nenhuma orientação vai sair, então essa parte não vale
     expect(reader(true)).not.toContain(PROBLEM_NEEDS_TEAM);
   });
   it("o relato sozinho deixou de valer como defeito constatado", () => {
     expect(buildSystemPrompt("airbnb")).not.toContain("pelo próprio relato");
-  });
-  it("aguardar a resposta segura a transferência, mas não a do que já está constatado", () => {
-    const p = buildSystemPrompt("airbnb");
-    expect(p).toMatch(/enquanto você aguarda a resposta a uma pergunta ou orientação que ainda pode resolver o problema, continue conduzindo-o, sem handoff nem anúncio da equipe/);
-    expect(p).toMatch(/não impede a transferência quando já estiver constatado .* mesmo que você também faça uma pergunta complementar/);
   });
 });
 
@@ -159,19 +152,6 @@ describe("a foto que não permite concluir não chama a equipe sozinha", () => {
     expect(d({})).toBe(true);
     expect(d({ uncertainty: "high" })).toBe(false);
     expect(d({ uncertainty: "high", severity: "high" })).toBe(true);
-  });
-});
-
-describe("não saber resolver leva a investigar, não a transferir", () => {
-  const p = buildSystemPrompt("airbnb", undefined, { phase: "in_stay" });
-  it("roteiro, busca e passagem dizem a mesma coisa, sem assunto nenhum", () => {
-    expect(p).toContain("Problema que você ainda não sabe resolver é motivo para investigar, não para transferir");
-    expect(p).toContain("passe-o antes de envolver uma pessoa");
-    expect(p).toContain("peça esse detalhe em vez de tratá-la como inexistente");
-    expect(p).not.toContain("o estável dispensa consulta");
-    expect(searchWeb.spec.description).toContain("como funciona ou se resolve algo que você identificou");
-    expect(HANDOFF_TOOL.description).toContain("Não saber como resolver");
-    expect(p.slice(p.indexOf("Problema que você ainda não sabe"), p.indexOf("Busca na web (search_web)"))).not.toMatch(/chuveiro|disjuntor|aparelho/i);
   });
 });
 

@@ -848,7 +848,7 @@ describe("Fase 2 · I13 — parser v7 e compatibilidade v6", () => {
     expect(six).toContain(DECISION_FORMAT_SPEC);
     expect(six).not.toContain("unitRefs");
     expect(six).not.toContain("[[unidade:");
-    const seven = buildSystemPrompt("airbnb", undefined, { unitRefsV7: true });
+    const seven = buildSystemPrompt("airbnb", { unitRefsV7: true });
     expect(seven).toContain(DECISION_FORMAT_SPEC_V7);
     expect(seven).toContain("[[unidade:rN]]");
     expect(
@@ -861,7 +861,7 @@ describe("Fase 2 · I13 — parser v7 e compatibilidade v6", () => {
     ).toBe(true);
     // nota corretiva com `codigo:rN` só é aceita (e só aparece) na v7
     expect(
-      buildSystemPrompt("airbnb", undefined, {
+      buildSystemPrompt("airbnb", {
         retryNote: "semantic_block text_unit_ref_unknown:r2",
         unitRefsV7: true,
       }),

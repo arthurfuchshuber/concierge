@@ -22,7 +22,6 @@ import {
 } from "@/lib/guest-ai/validation/commitment-text";
 import { extensionHistoryOf } from "@/lib/guest-ai/validation/semantic-validator";
 import { parseDecision } from "@/lib/guest-ai/orchestrator/decision";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import type { ConversationContext, HistoryMessage, ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -76,12 +75,6 @@ describe("CENÁRIO 1 · hóspede chega às 02h do próprio dia do check-in (chec
 
   it("mensagem dias antes (ambígua) ⇒ mantém a convenção da madrugada da noite de entrada", () => {
     expect(eta("2026-12-05T13:00:00Z")?.code).not.toBe("eta_madrugada_before_checkin");
-  });
-
-  it("o roteiro manda explicar a diária de véspera e não declarar a previsão", () => {
-    const p = buildSystemPrompt("airbnb");
-    expect(p).toMatch(/exige reservar também a diária de véspera/);
-    expect(p).toMatch(/sem handoff e sem guestEtas/);
   });
 });
 
@@ -152,13 +145,6 @@ describe("CENÁRIO 3 · hóspede manda foto da chave na mesa ao sair", () => {
     const out = r.find((e) => e.action === "checkout_done");
     expect(out?.outcome).toBe("refused");
     expect(out?.code).toBe("quote_missing");
-  });
-
-  it("o roteiro trata a foto como confirmação: despedida curta e sem marco (código em foto: regra geral de fotos)", () => {
-    const p = buildSystemPrompt("airbnb");
-    expect(p).toMatch(/Foto das chaves, do cofre ou do imóvel no dia da saída é confirmação de check-out/);
-    expect(p).toMatch(/não declare hospitalityMilestone/);
-    expect(p).toMatch(/código visto em foto nunca é repetido/);
   });
 });
 
@@ -267,11 +253,5 @@ describe("CENÁRIO 4 · hóspede relata lâmpada queimada (detalhe menor)", () =
     existing = Array.from({ length: 5 }, (_, i) => ({ title: `${DEFERRED_MAINTENANCE_TITLE_PREFIX}item ${i}` }));
     expect(await writeDeferredMaintenanceTask(req, { db })).toEqual({ ok: true, status: "limit_reached" });
     expect(inserted).toHaveLength(1);
-  });
-
-  it("o roteiro manda declarar o detalhe menor e não acionar ninguém no primeiro momento", () => {
-    const p = buildSystemPrompt("airbnb");
-    expect(p).toMatch(/nesse primeiro momento, sem handoff, e declare deferredMaintenance/);
-    expect(p).toContain('"deferredMaintenance": null | {"item"');
   });
 });

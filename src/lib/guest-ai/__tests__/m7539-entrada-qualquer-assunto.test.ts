@@ -8,7 +8,6 @@ import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
 import type { HistoryRow } from "@/lib/guest-ai/history";
 import { runOps } from "@/lib/guest-ai/ops/executor.server";
 import { evaluateOpsSignals } from "@/lib/guest-ai/ops/policy";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { runTurnChain } from "@/lib/guest-ai/turn-chain";
 import type { StayPhase } from "@/lib/guest-ai/types";
 import { ctx, harness, history, turn, v6 } from "./helpers/b23-chain";
@@ -95,16 +94,5 @@ describe("o mesmo assunto, sem a entrada, não dá baixa", () => {
       defaultHandoffReason: "x",
     });
     expect(ev).toEqual([]);
-  });
-});
-
-describe("roteiro", () => {
-  const prompt = buildSystemPrompt("airbnb");
-  it("separa o registro da entrada do gesto de acolher e não obriga assunto nenhum", () => {
-    expect(prompt).toContain("independentemente do assunto ou da intenção da mensagem atual");
-    expect(prompt).toContain("sem condicionar a declaração do marco a esse gesto");
-    expect(prompt).toContain("se existe alguma etapa de acesso pendente");
-    expect(prompt).toContain("credencial liberada, chegada à porta, plano ou fala de terceiro não são, sozinhos, evidência; na dúvida, não declare.");
-    expect(prompt).not.toContain("na primeira confirmação de que entraram, acolha");
   });
 });

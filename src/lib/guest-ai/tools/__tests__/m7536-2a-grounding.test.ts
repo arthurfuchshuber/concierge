@@ -85,24 +85,6 @@ describe("M7.5.36 2A · o retorno da busca é só fato observável", () => {
   });
 });
 
-describe("M7.5.36 2A · o roteiro troca as frases conflitantes pelo princípio de evidência", () => {
-  it("diz o limite da confirmação com naturalidade, sem promessa de avisar e sem a frase antiga", async () => {
-    const { buildSystemPrompt } = await import("@/lib/guest-ai/system-prompt");
-    const p = buildSystemPrompt("guide_chat", undefined, { phase: "in_stay" });
-    expect(p).toContain("diga com naturalidade até onde confirmou");
-    expect(p).toContain("nunca prometa avisar depois");
-    expect(p).toContain("não prova nada sobre o assunto: diga com naturalidade o que não conseguiu confirmar");
-    expect(p).not.toContain("sem afirmar que pesquisou");
-    expect(p).not.toContain("siga com o que sabe, sem inventar");
-    // eventos: o bloco é indício e o que está fora dele se pesquisa; afirmar só com fonte oficial confirmando
-    expect(p).toContain("Evento que não está no bloco também se pesquisa");
-    expect(p).toContain("quando o organizador, o local ou o órgão oficial os confirmar");
-    expect(p).not.toMatch(/fora dele, diga que não tem informação/);
-    const para = p.slice(p.indexOf("Busca na web (search_web)")).split("\n")[0]!;
-    expect(para.length).toBeLessThanOrEqual(1400);
-  });
-});
-
 describe("M7.5.36 2A · cada consulta chega ao registro, e o registro só observa", () => {
   it("o gerador entrega ao registro a ferramenta, os argumentos, o estado e se o modelo recebeu o resultado", async () => {
     const r = await run("manutenção energia bairro Foz", ok(SUMMARIES));

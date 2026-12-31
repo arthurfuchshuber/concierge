@@ -9,8 +9,6 @@
  */
 import { describe, expect, it } from "vitest";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
-import { GUEST_PERSONA, renderPersona } from "@/lib/guest-ai/persona";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { normalizeHistory, type HistoryRow } from "@/lib/guest-ai/history";
 import { conversationContext, CONV, MSG, row, TEST_GUARD } from "./helpers/b21-fixtures";
 
@@ -37,11 +35,6 @@ const compose = (
   if (r.kind !== "prompt") throw new Error(r.kind);
   return { system: r.prompt.system, user: r.prompt.messages[0]!.content };
 };
-const team = (content: string): Partial<HistoryRow> => ({
-  role: "assistant",
-  sender_type: "human",
-  content,
-});
 const guest = (content: string): Partial<HistoryRow> => ({
   role: "user",
   sender_type: "guest",
@@ -49,70 +42,11 @@ const guest = (content: string): Partial<HistoryRow> => ({
 });
 
 describe("Condução consultiva · cenários (o que o modelo recebe para decidir)", () => {
-  it("consulta (inquiry) com dúvidas esclarecidas: fase inquiry no contexto + regra de conduzir após o esclarecimento", () => {
-    const p = compose(
-      inquiry(),
-      hist(
-        [guest("O apartamento tem garagem?"), team("Tem sim, uma vaga coberta.")],
-        "Perfeito, e fica perto da praia?",
-      ),
-    );
-    expect(p.user).toContain('"id":"ctx:fase","valor":"inquiry"');
-    expect(p.system).toMatch(/Esclarecidas as dúvidas, conduza com naturalidade a reservar/);
-  });
 
   it("fora da consulta (pre_stay): a fase enviada não é inquiry e a regra de condução ao fechamento nem entra no prompt (16/11/2026)", () => {
     const p = compose(preStay(), hist([], "Que horas posso chegar?"));
     expect(p.user).toContain('"id":"ctx:fase","valor":"pre_stay"');
     expect(p.user).not.toContain('"valor":"inquiry"');
     expect(p.system).not.toMatch(/Esclarecidas as dúvidas, conduza com naturalidade a reservar/);
-  });
-
-  it("uma única vez: o histórico completo vai ao modelo, e a regra manda não repetir se a condução já foi feita", () => {
-    const p = compose(
-      inquiry(),
-      hist(
-        [
-          guest("Tem Wi-Fi?"),
-          team(
-            "Tem sim, fibra de 300 mega. Se quiser garantir as datas, é só reservar pela plataforma.",
-          ),
-        ],
-        "E aceita pet?",
-      ),
-    );
-    expect(p.user).toContain("é só reservar pela plataforma");
-    expect(p.system).toMatch(/conduza com naturalidade a reservar, uma única vez na conversa/);
-  });
-
-  it("respeito ao tempo e sem insistência: hesitação do hóspede está no histórico e a regra manda não voltar a insistir", () => {
-    const p = compose(
-      inquiry(),
-      hist(
-        [team("Posso ajudar com mais alguma dúvida?")],
-        "Vou conversar com minha esposa e te aviso",
-      ),
-    );
-    expect(p.user).toContain("Vou conversar com minha esposa");
-    expect(p.system).toMatch(/respeitando quem precisa de tempo/);
-    expect(p.system).toMatch(/sem urgência artificial nem convite em resposta a cortesia/);
-  });
-
-  it("sem falsa urgência nem promessa: proibição explícita de escassez, prazo, procura e condição não declarada", () => {
-    const sys = buildSystemPrompt("airbnb");
-    expect(sys).toMatch(/sem urgência artificial/);
-    expect(sys).toMatch(/nunca garanta/);
-    expect(sys).toMatch(/sem prometer valor/);
-  });
-
-  it("sem frases prontas: nem a persona nem a regra trazem texto entre aspas para reproduzir", () => {
-    const closing = GUEST_PERSONA.character.find((p) => p.id === "consultative_closing")!.guidance;
-    expect(closing).not.toMatch(/["“”']/);
-    const rules = buildSystemPrompt("airbnb")
-      .split("\n")
-      .filter((l) => /conduza com naturalidade a reservar/.test(l));
-    expect(rules).toHaveLength(1);
-    for (const l of rules) expect(l).not.toMatch(/["“”]/);
-    expect(renderPersona()).toMatch(/não são frases a reproduzir/);
   });
 });

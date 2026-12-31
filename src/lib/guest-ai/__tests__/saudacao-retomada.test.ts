@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
-import { GUEST_PERSONA, personaPrinciples } from "@/lib/guest-ai/persona";
 import { contactResumptionHours, greetedRecently, RESUMPTION_MIN_HOURS, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { conversationContext, CONV, MSG, row, TEST_GUARD } from "./helpers/b21-fixtures";
 
@@ -60,16 +59,6 @@ describe("retomada de contato", () => {
 
 describe("regra de cumprimento e política de idioma", () => {
   const s = buildSystemPrompt("airbnb");
-  it("prompt: cumprimento pelo primeiro nome ao cumprimentar ou retomar; sem saudação a cada turno nem clichê", () => {
-    expect(s).toMatch(/quando o hóspede abre com saudação ou há ctx:retomada_de_contato, comece com um cumprimento breve e caloroso pelo primeiro nome/);
-    expect(s).toMatch(/Em conversa ativa, sem saudação nova a cada turno/);
-    expect(s).toMatch(/nada de perguntar em que pode ajudar ou como a pessoa vai, nem de se pôr à disposição/);
-  });
-  it("persona: greet_on_resumption e sem saudação repetida só em conversa ativa", () => {
-    const all = personaPrinciples(GUEST_PERSONA).map((p) => `${p.id}: ${p.guidance}`).join("\n");
-    expect(all).toMatch(/greet_on_resumption: .*primeiro nome/);
-    expect(all).toMatch(/não repete saudação em conversa ativa/);
-  });
   it("Airbnb e Guia: sempre português, sem traduzir; só o WhatsApp espelha o idioma", () => {
     expect(buildSystemPrompt("airbnb")).toMatch(/mesmo que o hóspede escreva em outra língua ou que idioma_do_hospede seja outro: o Airbnb tem o botão de tradução .* nunca traduza nem misture idiomas/);
     expect(buildSystemPrompt("guide_chat")).toMatch(/mesmo que o hóspede escreva em outra língua: o guia tem tradução própria .* nunca traduza nem misture idiomas/);

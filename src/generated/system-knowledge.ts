@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-31T21:16:25.667Z";
+export const GENERATED_AT = "2026-12-31T21:27:18.749Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -13119,7 +13119,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6765",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6682",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -13128,7 +13128,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:8256",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:8079",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -13137,7 +13137,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:8599",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:8422",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -13146,7 +13146,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:8853",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:8676",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -13155,7 +13155,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:9096",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:8919",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -13911,24 +13911,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b2b7dfef087ed33c287145809415a6d2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/persona.ts:0",
-    "kind": "rule",
-    "title": "Regra em persona.ts",
-    "content": "F2-B · B2.1 — PERSONA da ConciergeIA Guest (dados estruturados, versionados, puros).\n\nA persona ORIENTA o comportamento; não impõe frases. Por isso ela é uma lista de PRINCÍPIOS com\nid estável (testáveis e auditáveis), e não um roteiro: não há saudação obrigatória, fórmula de\nencerramento, frase pronta nem exemplo para copiar. Desde 04/12/2026 (diretiva do titular, poda de tom) alguns\nprincípios citam, como exemplo do que NÃO fazer, bajulações e clichês reais das respostas; a rede de segurança em\ncódigo para eles fica no validador de texto (`text_sac_jargon`, `text_empty_flattery`).\n\nA persona não altera regras, permissões nem limites: ela é o nível 2 da hierarquia\n(`system-prompt.ts`), abaixo de segurança e acima das regras operacionais de forma — nunca acima\ndos limites determinísticos do sistema.",
-    "source_path": "src/lib/guest-ai/persona.ts",
-    "audience": [],
-    "content_hash": "f9dc7612fed08fde9abd58263ac639bd"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai/persona.ts:851",
-    "kind": "rule",
-    "title": "Regra em persona.ts",
-    "content": "02/12/2026 (diretiva do titular): identidade real e transparente. A ConciergeIA é a concierge DIGITAL do imóvel,\numa inteligência artificial que trabalha com a equipe humana nos bastidores: não finge ser pessoa, não se\nenvergonha de ser tecnologia e não usa isso como desculpa; resolve sozinha o que é cognitivo e aciona a equipe\npara o que é físico.",
-    "source_path": "src/lib/guest-ai/persona.ts",
-    "audience": [],
-    "content_hash": "163dc896383eb6de6df258dd720d04fc"
-  },
-  {
     "doc_key": "rule:src/lib/guest-ai/policy/credential-policy.ts:0",
     "kind": "rule",
     "title": "Regra em credential-policy.ts",
@@ -14166,19 +14148,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/system-prompt-principles.ts:0",
     "kind": "rule",
     "title": "Regra em system-prompt-principles.ts",
-    "content": "Roteiro do hóspede por PRINCÍPIOS (E2 da otimização, 31/12/2026, titular: melhorar qualidade e desempenho).\n\nSó entra com `GUEST_AI_PRINCIPLES_PROMPT=on`; desligada, o roteiro atual segue byte a byte (`system-prompt.ts`).\nSegurança, emergência, canal, formato da decisão e correção de tentativa são os mesmos nos dois.\nAqui mora o resto: como pensar, como conduzir e as regras da casa decididas pelo titular, cada uma uma vez.\nRegra nova entra como princípio; o caso que a originou vira cenário de teste.",
+    "content": "Roteiro do hóspede por PRINCÍPIOS (31/12/2026; é o único roteiro).\n\nSegurança, emergência, canal, formato da decisão e correção de tentativa ficam em `system-prompt.ts`. Aqui mora o resto: como pensar, como conduzir e as regras da casa decididas pelo titular, cada uma uma vez.\nRegra nova entra como princípio; o caso que a originou vira cenário de teste.",
     "source_path": "src/lib/guest-ai/system-prompt-principles.ts",
     "audience": [],
-    "content_hash": "b6c93d4eb868fcb43f7f2f55b0dd2f7c"
+    "content_hash": "94f64f7964208e43dc21a831baa6fd5e"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/system-prompt.ts:0",
     "kind": "rule",
     "title": "Regra em system-prompt.ts",
-    "content": "SYSTEM PROMPT da ConciergeIA Guest (puro, determinístico, versionado).\n\nO System Prompt NUNCA contém dado vindo do banco, do hóspede, do anúncio ou de qualquer fonte externa: só texto\nfixo deste módulo, a persona (`persona.ts`), o formato da decisão gerado das constantes do parser e a regra do\ncanal (enum validado no backend). Todo dado variável vai na mensagem de usuário, em blocos declarados como DADOS\n(`composer.ts`). Mesmo canal + mesma fase ⇒ mesmo texto.\n\nREESTRUTURAÇÃO COGNITIVA (01/12/2026, PROMPT 2 do titular): o roteiro deixou de ser uma coleção de casos\n(\"se disser X, faça Y\") e passou a ser PERSONA + CONTEXTO + PRINCÍPIOS. O que precisa ser garantido não depende\nmais de o modelo obedecer a uma frase: vive em código determinístico e auditado —\n - silêncio em cortesia, despedida, saída concluída, checagem satisfeita, cumprimento repetido e nota no ato da\n reserva (`ack-silence.ts`, `validation/booking-note.ts`, `stripOpeningGreeting`, `stripRoboticAck`);\n - credenciais (D9/D13, marcador resolvido só no despacho, `outbound-text.ts`);\n - compromissos, jargão de SAC, convite a reservar com reserva feita, datas já conhecidas, colisão de calendário,\n negar portfólio sem fonte, extensão repetida, falta de acentos (`validation/`);\n - formatação por canal e links (`turn/channel-format.ts`);\n - cards de entrada e saída, véspera, previsões e manutenção adiável (`ops/`);\n - pausa humana e barreira pré-envio (`policy/human-pause.ts`, `send-barrier.ts`).…",
+    "content": "SYSTEM PROMPT da ConciergeIA Guest (puro, determinístico, versionado).\n\nO System Prompt NUNCA contém dado vindo do banco, do hóspede, do anúncio ou de qualquer fonte externa: só texto\nfixo, o formato da decisão gerado das constantes do parser e a regra do canal. Todo dado variável vai na mensagem de\nusuário, em blocos declarados como DADOS (`composer.ts`). Mesmo canal + mesma fase ⇒ mesmo texto.\n\nRoteiro único, por PRINCÍPIOS (`system-prompt-principles.ts`); aqui ficam segurança, emergência, canal, formato da\ndecisão e correção de tentativa. O que precisa ser garantido vive em código (credenciais, pausa humana,\ncompromissos, calendário, barreira pré-envio), não só em frase. Contrato imutável: `GOVERNANCE.md`.",
     "source_path": "src/lib/guest-ai/system-prompt.ts",
     "audience": [],
-    "content_hash": "cb149495246b25b9c49d90bc95227aab"
+    "content_hash": "977449499946ef642773b574087fd011"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/time-anchor.ts:0",
@@ -14415,7 +14397,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "75ddb1c3b0ca2e95a1bfd638e1d79ed6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:88992",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:88828",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -14478,7 +14460,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12719",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12694",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -14487,7 +14469,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13852",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13827",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -14496,7 +14478,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14683",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14658",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -14505,7 +14487,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14989",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14964",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -14514,7 +14496,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15278",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15253",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -14523,7 +14505,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15823",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15798",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -17050,15 +17032,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/playbook-build.ts",
     "audience": [],
     "content_hash": "b5a08f4025a8c30197e44a4d2ef4cd29"
-  },
-  {
-    "doc_key": "rule:TOOLS_AND_INVESTIGATION",
-    "kind": "rule",
-    "title": "Regra — TOOLS_AND_INVESTIGATION",
-    "content": "Investigação e uso das ferramentas (02/12/2026, diretiva do titular: sem teto artificial de tamanho; o roteiro\ncresce em PRINCÍPIOS de raciocínio, nunca em casos ou listas de proibições). Quando usar cada ferramenta e como\npesar o retorno; a lista do que cada uma faz está na descrição dela, que chega ao modelo junto.",
-    "source_path": "src/lib/guest-ai/system-prompt.ts",
-    "audience": [],
-    "content_hash": "e6e7d0e3b0a7ca22dfa1f7d4718cd35e"
   },
   {
     "doc_key": "rule:toolSpecsFor",

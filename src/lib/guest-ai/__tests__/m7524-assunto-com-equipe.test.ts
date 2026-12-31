@@ -429,7 +429,7 @@ describe("assunto que está com a equipe", () => {
       ).toBe("blocked");
     });
     it("a releitura não manda responder nem calar: pede que ela conclua", () => {
-      const p = buildSystemPrompt("airbnb", undefined, {
+      const p = buildSystemPrompt("airbnb", {
         retryNote: "structural_block team_topic_confirm pedido:guest_substitution",
       });
       expect(p).toContain("Releia a conversa e o caso aberto e conclua");
@@ -560,10 +560,10 @@ describe("não reduz a autonomia sem necessidade", () => {
   });
   it("a correção específica só aparece na nova tentativa com este bloqueio", () => {
     expect(
-      buildSystemPrompt("airbnb", undefined, { retryNote: "structural_block team_topic_reply" }),
+      buildSystemPrompt("airbnb", { retryNote: "structural_block team_topic_reply" }),
     ).toContain("uma pessoa da equipe já está conduzindo");
     expect(
-      buildSystemPrompt("airbnb", undefined, { retryNote: "structural_block reply_missing" }),
+      buildSystemPrompt("airbnb", { retryNote: "structural_block reply_missing" }),
     ).not.toContain("uma pessoa da equipe já está conduzindo");
   });
 });
@@ -742,9 +742,5 @@ describe("quem só retoma o contato é recebido, mesmo com assunto na equipe", (
       expect(r.reply).toMatchObject({ reply: expect.stringContaining("Em que posso ajudar?"), handoff: false });
       expect(r.calls).toBe(1);
     }
-  });
-  it("o princípio está no roteiro, ao lado da cobrança, e na nota da nova tentativa", () => {
-    expect(buildSystemPrompt("airbnb")).toMatch(/Cobrança de ocorrência em aberto:[^\n]*Retomar o contato também não é cobrança/);
-    expect(buildSystemPrompt("airbnb", undefined, { retryNote: "structural_block team_topic_reply" })).toContain("Se a pessoa apenas retoma o contato");
   });
 });
