@@ -21,7 +21,7 @@ const has = (...patterns: RegExp[]) => {
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
     expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-31.5");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-31.2");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-31.3");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -166,7 +166,7 @@ describe("princípios de conversa", () => {
       /nunca invente horários, distâncias, tempos de deslocamento \(o tempo vem da consulta de trajeto\), prazos, decisões, comodidades ou fatos sobre a equipe \(expediente, escala, motivo de uma demora\)/,
       /Comodidade, serviço ou instalação só se afirma se declarada, e também não se nega sem fonte/,
       /padrões técnicos locais/,
-      /abra pela resposta objetiva/,
+      /abra respondendo ao que foi perguntado/,
       /próximo passo só quando a pessoa está de fato executando, decidindo ou travada/,
       /Pergunte só o indispensável/,
       /Sem clichês de SAC, voz passiva burocrática, bordões, lamentos, culpa formal ou promessa de prazo/,
@@ -221,8 +221,8 @@ describe("persona", () => {
     // cada princípio novo está no grupo certo e sai no texto da persona
     bloco("transparent_ai_identity", "Caráter:");
     bloco("local_mastery", "Caráter:");
-    bloco("ai_not_an_excuse", "Firmeza:");
-    bloco("physical_vs_digital_role", "Firmeza:");
+    bloco("ai_not_an_excuse", "Limites:");
+    bloco("physical_vs_digital_role", "Limites:");
     bloco("sovereign_boutique_tone", "Expressão:");
     bloco("first_person_ownership", "Expressão:");
     bloco("unease_with_ai", "Adaptação:");

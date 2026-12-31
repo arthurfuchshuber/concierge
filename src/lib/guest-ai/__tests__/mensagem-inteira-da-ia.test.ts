@@ -235,7 +235,7 @@ describe("roteiro: princípios, nas duas IAs", () => {
       expect(prompt).toContain("Se um passo simples e seguro serve a todos os caminhos possíveis, oriente só ele e pergunte o resultado");
       expect(prompt).toContain("O que as fontes da casa já informam é o ponto de partida");
       expect(prompt).toContain("A credencial entra somente na etapa em que será usada");
-      expect(prompt).toContain("Perguntas simples, de resposta única, recebem resposta direta");
+      expect(prompt).toContain("Perguntas simples, de resposta única, recebem a resposta de imediato, com gentileza");
       expect(prompt).toContain("Uma ideia por parágrafo curto");
       expect(prompt).toContain("responda somente ao que mudou");
       expect(prompt).not.toMatch(/Antecipe a próxima dúvida|Só pedido explícito de logística de chegada/);

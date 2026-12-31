@@ -13,7 +13,7 @@ describe("M7.5.96", () => {
   it.each(SURFACES)("o princípio chega uma vez, em toda fase (%s)", (surface) => {
     for (const phase of [undefined, "inquiry", "pre_stay", "in_stay", "post_checkout"] as const) {
       const p = buildSystemPrompt(surface, undefined, { phase });
-      expect(p.split("Só o que foi pedido, com poucas palavras")).toHaveLength(2);
+      expect(p.split("Só o que foi pedido, sem textão")).toHaveLength(2);
       expect(p).toMatch(/o que a pessoa conta para situar o pedido servem para você chegar à resposta: não se repetem, confirmam nem comentam/);
       expect(p).toMatch(/salvo quando sem ele ela correria risco ou decidiria errado/);
       expect(p).toMatch(/apresente poucas opções alinhadas ao que ela procura/);
