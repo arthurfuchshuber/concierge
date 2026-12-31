@@ -116,6 +116,8 @@ export interface ComposeInput {
   retryAtEnd?: boolean;
   /** Ficha do imóvel agrupada (`grouped-sheet.ts`): mesma informação, outra escrita. Ausente ⇒ JSON item a item. */
   groupedSheet?: boolean;
+  /** Roteiro por princípios (`GUEST_AI_PRINCIPLES_PROMPT`). */
+  principlesPrompt?: boolean;
   /** M7.5.106 (etapa 2): pede `interpretation` antes do reply. Ausente ⇒ prompt idêntico. */
   interpretation?: boolean;
   /**
@@ -994,7 +996,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryAtEnd ? {} : extras), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(input.interpretation ? { interpretation: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}) });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryAtEnd ? {} : extras), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(input.principlesPrompt ? { principles: true } : {}), ...(input.interpretation ? { interpretation: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }

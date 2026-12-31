@@ -546,6 +546,8 @@ export interface ChainInput {
   retryAtEnd?: boolean;
   /** Ficha agrupada (`GUEST_AI_GROUPED_SHEET`, ligada por padrão), decidida UMA VEZ POR TURNO. */
   groupedSheet?: boolean;
+  /** Roteiro por princípios, decidido uma vez por turno. */
+  principlesPrompt?: boolean;
   /** M7.5.106 (etapa 2) — `GUEST_AI_INTERPRETATION` CAPTURADA UMA VEZ POR TURNO. Ausente ⇒ contrato anterior inteiro. */
   interpretation?: boolean;
   /**
@@ -1138,6 +1140,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           ...(nameClaimsOn ? { nameClaims: true } : {}),
           ...(input.retryAtEnd ? { retryAtEnd: true } : {}),
           ...(input.groupedSheet ? { groupedSheet: true } : {}),
+          ...(input.principlesPrompt ? { principlesPrompt: true } : {}),
           ...(input.interpretation ? { interpretation: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
