@@ -139,6 +139,15 @@ describe("chave", () => {
   });
 });
 
+describe("pedido recusado com ferramentas", () => {
+  it("responde sem elas em vez de deixar o hóspede sem resposta", async () => {
+    const refused: ProviderOutcome = { kind: "error", error: failure("invalid_request"), usage: null, requestId: null };
+    const r = await run([refused, say("respondi")], { elastic: false });
+    expect(r.text).toBe("respondi");
+    expect(r.seen.map((q) => (q.tools ?? []).length > 0)).toEqual([true, false]);
+  });
+});
+
 describe("o modelo decide passar", () => {
   it("quem recebe vê a consulta já feita e pode responder; o texto da passagem não segue adiante", async () => {
     const r = await run([ask(PLACES), ask(PASS), say("resolvido")]);

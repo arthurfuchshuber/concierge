@@ -698,8 +698,21 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
         if (elastic && r.ok && u.source === "provider" && attempts === 1) measured.record(u.inputTokens, messages);
       };
       let res = await call(messages, choice, bound);
+      let bareRetried = false;
       for (;;) {
         record(res);
+        // pedido recusado COM ferramentas (31/12: uma a mais deixou todo hóspede sem resposta): responde sem elas, uma vez
+        if (!res.ok && !bareRetried && rounds === 0 && tools.length > 0 && res.error.code === "invalid_request" && !signal.aborted) {
+          bareRetried = true;
+          tools = [];
+          choice = "none";
+          if (!(await deps.beforeNetwork())) {
+            settle("failed", null);
+            block("superseded");
+          }
+          res = await call(messages, choice, boundOf(messages));
+          continue;
+        }
         // quem recebeu falhou ou não respondeu nada: o MESMO pedido volta uma vez a quem passou
         if (!res.ok && elastic && giver && !signal.aborted && deps.remainingMs() >= TURN_HEDGE_MIN_BUDGET_MS) {
           const back: ModelSpec = giver;
