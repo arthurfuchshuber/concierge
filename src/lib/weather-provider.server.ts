@@ -6,10 +6,14 @@
  */
 import { productionMapsHttp } from "@/lib/guest-ai/tools/google-maps.server";
 import {
+  ALERTS_TIMEOUT_MS,
   currentConditionsPath,
   forecastDaysPath,
   parseGoogleCurrent,
+  parseGoogleAlerts,
   parseGoogleForecastDays,
+  publicAlertsPath,
+  type OfficialAlert,
   type WeatherDay,
   type WeatherNow,
 } from "@/lib/weather-google";
@@ -128,5 +132,19 @@ export async function getWeatherDays(
   }
   if (list.length === 0) return null;
   toCache(k, list);
+  return list;
+}
+
+// Alertas oficiais (INMET/CENAD) do ponto. `null` = consulta não concluída; `[]` = nenhum aviso encontrado.
+export async function getOfficialAlerts(
+  lat: number,
+  lng: number,
+  timeoutMs = ALERTS_TIMEOUT_MS,
+): Promise<OfficialAlert[] | null> {
+  const k = `alerts:${lat.toFixed(3)},${lng.toFixed(3)}`;
+  const cached = fromCache<OfficialAlert[]>(k);
+  if (cached) return cached;
+  const list = parseGoogleAlerts(await google(publicAlertsPath(lat, lng), timeoutMs), Date.now());
+  if (list) toCache(k, list);
   return list;
 }

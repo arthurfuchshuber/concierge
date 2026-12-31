@@ -9,10 +9,15 @@
  *   condição). Sem dado completo ⇒ `sem_resultado`. A IA nunca afirma tempo sem este retorno.
  */
 import {
+  ALERTS_TIMEOUT_MS,
+  alertsFields,
   currentConditionsPath,
   forecastDaysPath,
   parseGoogleCurrent,
+  parseGoogleAlerts,
   parseGoogleForecastDays,
+  publicAlertsPath,
+  type OfficialAlert,
 } from "@/lib/weather-google";
 import { createTtlCache } from "@/lib/ttl-cache";
 import type { GuestTool, ToolExecDeps, ToolResult } from "./contracts";
@@ -144,11 +149,48 @@ async function googleWeather(
   }
 }
 
+export const alertsCache = createTtlCache<OfficialAlert[]>(10 * 60_000);
+
+/** Alertas oficiais, em paralelo à previsão e com prazo próprio: falha aqui não derruba o clima. `null` = não consultado. */
+async function officialAlerts(origin: { lat: number; lng: number }, deps: ToolExecDeps): Promise<OfficialAlert[] | null> {
+  const ck = `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}`;
+  const hit = alertsCache.get(ck);
+  if (hit) return hit;
+  try {
+    const signal = AbortSignal.any([deps.signal, AbortSignal.timeout(ALERTS_TIMEOUT_MS)]);
+    const res = await deps.http(publicAlertsPath(origin.lat, origin.lng), { method: "GET", signal });
+    const out = res.ok ? parseGoogleAlerts(await res.json(), Date.now()) : null;
+    if (out) alertsCache.set(ck, out);
+    return out;
+  } catch {
+    /* silent — official alerts unavailable; the result says so */
+    return null;
+  }
+}
+
+async function forecastFor(
+  origin: { lat: number; lng: number },
+  days: number,
+  deps: ToolExecDeps,
+): Promise<ToolResult> {
+  // Google primeiro; falhou (prazo, configuração, HTTP, sem dado) ⇒ reserva Open-Meteo, como antes.
+  const g = await googleWeather(origin, days, deps);
+  if (g) return { ok: true, fonte: "google", ...g };
+  if (!deps.external) return { ok: false, erro: "indisponivel" };
+  const res = await deps.external("open_meteo", weatherPath(origin.lat, origin.lng, days), {
+    signal: deps.signal,
+  });
+  if (!res.ok) return { ok: false, erro: "indisponivel" };
+  const parsed = parseWeather(await res.json(), days);
+  if (!parsed) return { ok: false, erro: "sem_resultado" };
+  return { ok: true, fonte: "open-meteo", ...parsed };
+}
+
 export const getWeatherForecast: GuestTool<WeatherArgs> = {
   spec: {
     name: "get_weather_forecast",
     description:
-      "Previsão do tempo REAL (agora e próximos dias) no local do imóvel do hóspede. Use sempre antes de falar de clima, chuva ou temperatura; sem retorno desta consulta, não afirme previsão.",
+      "Previsão do tempo REAL (agora e próximos dias) no local do imóvel do hóspede. Use sempre antes de falar de clima, chuva ou temperatura; sem retorno desta consulta, não afirme previsão. Traz também os avisos oficiais de tempo (alertas_oficiais, com órgão e validade): cite-os como vieram, sem criar recomendação própria. alertas_status sem_alertas é só 'nenhum aviso encontrado', nunca garantia de tempo normal; indisponivel é consulta não concluída.",
     parameters: {
       type: "object",
       properties: {
@@ -166,16 +208,7 @@ export const getWeatherForecast: GuestTool<WeatherArgs> = {
   },
   async execute(args, ctx, deps): Promise<ToolResult> {
     if (!ctx.origin) return { ok: false, erro: "sem_origem" };
-    // Google primeiro; falhou (prazo, configuração, HTTP, sem dado) ⇒ reserva Open-Meteo, como antes.
-    const g = await googleWeather(ctx.origin, args.days, deps);
-    if (g) return { ok: true, fonte: "google", ...g };
-    if (!deps.external) return { ok: false, erro: "indisponivel" };
-    const res = await deps.external("open_meteo", weatherPath(ctx.origin.lat, ctx.origin.lng, args.days), {
-      signal: deps.signal,
-    });
-    if (!res.ok) return { ok: false, erro: "indisponivel" };
-    const parsed = parseWeather(await res.json(), args.days);
-    if (!parsed) return { ok: false, erro: "sem_resultado" };
-    return { ok: true, fonte: "open-meteo", ...parsed };
+    const [forecast, alerts] = await Promise.all([forecastFor(ctx.origin, args.days, deps), officialAlerts(ctx.origin, deps)]);
+    return forecast.ok ? { ...forecast, ...alertsFields(alerts) } : forecast;
   },
 };
