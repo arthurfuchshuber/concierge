@@ -548,6 +548,8 @@ export interface ChainInput {
   groupedSheet?: boolean;
   /** Roteiro por princípios, decidido uma vez por turno. */
   principlesPrompt?: boolean;
+  /** Ficha sem ruído técnico (`GUEST_AI_COMPACT_SHEET`, desligada por padrão). */
+  compactSheet?: boolean;
   /** M7.5.106 (etapa 2) — `GUEST_AI_INTERPRETATION` CAPTURADA UMA VEZ POR TURNO. Ausente ⇒ contrato anterior inteiro. */
   interpretation?: boolean;
   /**
@@ -1141,6 +1143,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           ...(input.retryAtEnd ? { retryAtEnd: true } : {}),
           ...(input.groupedSheet ? { groupedSheet: true } : {}),
           ...(input.principlesPrompt ? { principlesPrompt: true } : {}),
+          ...(input.compactSheet ? { compactSheet: true } : {}),
           ...(input.interpretation ? { interpretation: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }

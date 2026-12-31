@@ -42,6 +42,7 @@ import { guideSectionsFact } from "@/lib/guest-ai/guide-sections";
 import { reservationLinksFactValue } from "@/lib/guest-ai/reservation-relation";
 import { reservationAlterationFactValue } from "@/lib/guest-ai/reservation-alteration";
 import { groupedSheets } from "@/lib/guest-ai/grouped-sheet";
+import { compactEntries } from "@/lib/guest-ai/compact-sheet";
 import { measureDossiers, type DossierSize } from "@/lib/guest-ai/context-fit";
 import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
 import { calendarFactValue } from "@/lib/guest-ai/calendar-occupancy";
@@ -118,6 +119,8 @@ export interface ComposeInput {
   groupedSheet?: boolean;
   /** Roteiro por princípios (`GUEST_AI_PRINCIPLES_PROMPT`). */
   principlesPrompt?: boolean;
+  /** Ficha sem ruído técnico (`GUEST_AI_COMPACT_SHEET`). */
+  compactSheet?: boolean;
   /** M7.5.106 (etapa 2): pede `interpretation` antes do reply. Ausente ⇒ prompt idêntico. */
   interpretation?: boolean;
   /**
@@ -1092,7 +1095,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
       const items = all.map((d, i) => {
         const ref = i === 0 ? "principal" : `alt${i}`;
         dossierRefs.push({ ref, propertyId: d.propertyId, role: d.role });
-        return dossierItem(d, ref, guarded, dossierIds);
+        return dossierItem(input.compactSheet ? { ...d, entries: compactEntries(d.entries) } : d, ref, guarded, dossierIds);
       });
       dossierSize = measureDossiers(items);
       dossierJson = input.groupedSheet ? groupedSheets(items, encodeDataBlock) : encodeDataBlock(items);
