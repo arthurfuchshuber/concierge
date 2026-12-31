@@ -9,12 +9,12 @@ import { searchCityPlaces } from "./google-places";
 import { calculatePropertyDistance } from "./google-routes";
 import { getWeatherForecast } from "./weather";
 import { getFlightStatus } from "./flights";
-import { searchWeb } from "./web-search";
+import { officialPageEnabled, readSearchPage, searchWeb } from "./web-search";
 import { queryPortfolio } from "./portfolio-search";
 import { readListing } from "./listing-read";
 
 export const GUEST_TOOLS: ReadonlyMap<string, GuestTool<unknown>> = new Map(
-  ([searchCityPlaces, calculatePropertyDistance, getWeatherForecast, getFlightStatus, searchWeb, queryPortfolio, readListing] as GuestTool<unknown>[]).map((t) => [
+  ([searchCityPlaces, calculatePropertyDistance, getWeatherForecast, getFlightStatus, searchWeb, readSearchPage, queryPortfolio, readListing] as GuestTool<unknown>[]).map((t) => [
     t.spec.name,
     Object.freeze(t),
   ]),
@@ -40,6 +40,7 @@ export function toolSpecsFor(
   if (availability.flights) specs.push(getFlightStatus.spec);
   // Frente 2 (01/12/2026): busca web só com o conector configurado; portfólio só com a porta e a data de hoje.
   if (availability.webSearch) specs.push(searchWeb.spec);
+  if (availability.webSearch && ctx.searchPages && officialPageEnabled()) specs.push(readSearchPage.spec);
   if (ctx.portfolio && ctx.today) specs.push(queryPortfolio.spec);
   if (ctx.portfolio && ctx.today && ctx.offeredListing) specs.push(readListing.spec);
   return specs;

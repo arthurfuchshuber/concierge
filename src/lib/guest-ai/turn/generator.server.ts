@@ -468,7 +468,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
       if (toolCtx && prompt.unitHandles) toolCtx = { ...toolCtx, unitHandles: prompt.unitHandles };
       let tools: LlmToolSpec[] = toolSpecsFor(toolCtx, deps.toolAvailability ?? externalToolAvailability());
       // M7.5.36: sem tempo para a busca web mais uma geração completa, ela nem é oferecida (a final já tem reserva própria)
-      if (!webSearchFitsTime(deps.remainingMs() - TURN_FINAL_CALL_RESERVE_MS)) tools = tools.filter((x) => x.name !== "search_web");
+      if (!webSearchFitsTime(deps.remainingMs() - TURN_FINAL_CALL_RESERVE_MS)) tools = tools.filter((x) => x.name !== "search_web" && x.name !== "read_search_page");
       if (tools.length > 0) {
         const twoCalls = (out: number) =>
           estimateCostUsd(spec!, bound, out) + estimateCostUsd(spec!, bound + TURN_TOOL_ROUND_RESERVE_TOKENS, out) <= ceiling;

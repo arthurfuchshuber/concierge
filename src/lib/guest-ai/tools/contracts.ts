@@ -40,6 +40,11 @@ export interface GuestToolContext {
   portfolio?: PortfolioPort | null;
   /** M7.5.82 · porta de leitura do anúncio de uma opção já oferecida. Ausente ⇒ `read_listing` não é oferecida. */
   offeredListing?: ((listingId: string, signal: AbortSignal) => Promise<OfferedListingFacts | null>) | null;
+  /**
+   * Páginas que a busca web DESTE turno devolveu, por domínio. `read_search_page` só abre o que está aqui: o modelo
+   * escolhe entre os resultados e nunca escreve um endereço. Ausente ⇒ a ferramenta não é oferecida.
+   */
+  searchPages?: Map<string, string>;
   /** M7.5.82 · anúncios que o servidor ENTREGOU neste turno: o calendário já vem posto e o executor soma os do `query_portfolio`. */
   offeredNow?: Set<string>;
   /**
@@ -201,6 +206,8 @@ export interface GuestTool<A> {
   readonly spec: LlmToolSpec;
   /** Teto próprio do resultado; ausente ⇒ `TOOL_RESULT_MAX_CHARS`. */
   readonly resultMaxChars?: number;
+  /** Prazo próprio, quando o padrão (`TOOL_TIMEOUT_MS`) não basta. Segue limitado ao que resta do turno. */
+  readonly timeoutMs?: number;
   /** Valida os argumentos crus do modelo. `null` ⇒ `argumentos_invalidos`. */
   parse(raw: unknown): A | null;
   execute(args: A, ctx: GuestToolContext, deps: ToolExecDeps): Promise<ToolResult>;
