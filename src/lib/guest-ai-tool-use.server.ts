@@ -13,6 +13,7 @@ export const TOOL_USE_EVENT = "guest_ai.tool_use";
 /** Ferramentas EXTERNAS; o portfólio é dado interno e não entra. */
 export const EXTERNAL_TOOLS: ReadonlySet<string> = new Set([
   "search_web",
+  "read_search_page",
   "get_weather_forecast",
   "get_flight_status",
   "search_city_places",
