@@ -139,7 +139,7 @@ export async function instructionScopeWarning(
   try {
     const system = [
       "Você confere se uma instrução da equipe vale igualmente para vários imóveis.",
-      "Se a instrução fala de algo FÍSICO ou de um procedimento (portão, fechadura, cofre, aparelho, registro, chave, acesso) e as informações de algum imóvel mostram que lá é diferente, escreva um aviso CURTO e ESPECÍFICO: diga o que a instrução afirma, sobre qual item, e o que é diferente em cada imóvel citado pelo nome. Nunca um aviso genérico.",
+      "Se a instrução fala de algo FÍSICO ou de um procedimento do imóvel e as informações de algum imóvel mostram que lá é diferente, escreva um aviso CURTO e ESPECÍFICO: diga o que a instrução afirma, sobre qual item, e o que é diferente em cada imóvel citado pelo nome. Nunca um aviso genérico.",
       "Se não há diferença conhecida ou a instrução não é sobre algo físico, warning = null.",
       'Responda só em JSON: {"warning": "texto" ou null}.',
     ].join("\n");
@@ -175,8 +175,8 @@ export async function classifyRegional(
   try {
     const system = [
       "Você lê a fala da equipe de uma hospedagem a um hóspede.",
-      "regional = true só quando a fala afirma que o problema é da REGIÃO/CIDADE/BAIRRO e não do imóvel: falta de energia, água ou internet na região, temporal, enchente, via bloqueada, órgão público restabelecendo serviço. Defeito ou falha dentro do imóvel nunca é regional.",
-      "Quando regional, dê o tipo curto (ex.: Falta de energia) e um texto para a IA reaproveitar com outros hóspedes da mesma cidade, sem nomes de hóspedes nem do imóvel.",
+      "regional = true só quando a fala afirma que a causa está fora do imóvel e atinge a região em que ele fica: uma condição externa ou compartilhada, que não se resolve dentro dele. Defeito ou falha dentro do imóvel nunca é regional.",
+      "Quando regional, dê o tipo em poucas palavras, nomeando o que aconteceu, e um texto para a IA reaproveitar com outros hóspedes da mesma cidade, sem nomes de hóspedes nem do imóvel.",
       'Responda só em JSON: {"regional": true|false, "kind": "…", "ai_text": "…"}.',
     ].join("\n");
     const user = [`Cidade do imóvel: ${i.city}`, `O que o hóspede relatou: """${i.guestContext.slice(0, 800)}"""`, `Fala da equipe: """${i.teamText.slice(0, 800)}"""`].join("\n");
