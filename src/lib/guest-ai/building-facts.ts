@@ -11,8 +11,8 @@ export const BUILDING_FACT_MAX = 5;
 /** Chave de reversão: `off` não guarda nem entrega. */
 export const buildingFactsEnabled = (env: Record<string, string | undefined> = process.env) => env["GUEST_AI_BUILDING_FACTS"] !== "off";
 
-/** Código de porta, telefone, e-mail ou documento nunca viram fato do prédio. */
-export const unsafeBuildingFact = (text: string) => /\d(?:[\s.-]?\d){3,}|@/.test(text);
+/** Código de porta (inclusive com * ou #), telefone, e-mail ou documento nunca viram fato do prédio. */
+export const unsafeBuildingFact = (text: string) => /\d(?:[\s.-]?\d){3,}|\d\s*[*#]|[*#]\s*\d|@/.test(text);
 
 export function buildingFactStatement(f: { kind: string; text: string; at: string }, now: Date): string {
   const minutes = Math.max(0, Math.round((now.getTime() - Date.parse(f.at)) / 60_000));

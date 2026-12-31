@@ -23,7 +23,7 @@ const { buildingKey } = await import("@/lib/guest-ai/property-complex");
 
 const reads = (json: Row) => llm.mockResolvedValue({ ok: true, json });
 const team = (text: string) => markRegionalFromTeamMessage({ conversationId: "c1", messageId: "m1", text });
-const fact = (ai_text: string) => ({ estado: "predio", kind: "portão da garagem", ai_text });
+const fact = (ai_text: string) => ({ estado: "predio", contem_acesso: false, kind: "portão da garagem", ai_text });
 
 beforeEach(() => {
   state.writes = [];
@@ -48,6 +48,14 @@ describe("fatos do dia do mesmo prédio", () => {
     process.env["GUEST_AI_BUILDING_FACTS"] = "off";
     reads(fact("O elevador voltou."));
     await team("O elevador voltou a funcionar agora.");
+    expect(state.events).toEqual([]);
+  });
+
+  it("símbolo de teclado ou a marca de acesso do classificador descartam; sem a marca também", async () => {
+    for (const json of [fact("Portão: 12*34."), fact("Portão: 123#."), { ...fact("A palavra do portão é girassol."), contem_acesso: true }, { ...fact("O elevador voltou."), contem_acesso: undefined }]) {
+      reads(json);
+      await team("A equipe falou do portão agora há pouco.");
+    }
     expect(state.events).toEqual([]);
   });
 

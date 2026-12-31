@@ -221,7 +221,7 @@ async function readRegional(i: RegionalContext, system: string[], evidence: stri
     { maxOutputTokens: 320, cost: { origin: "team_assist.regional_classification", conversationId: i.conversationId } },
   );
   if (!r.ok || !r.json || typeof r.json !== "object") return null;
-  const j = r.json as { estado?: unknown; marcada?: unknown; kind?: unknown; ai_text?: unknown; neighborhoods?: unknown };
+  const j = r.json as { estado?: unknown; marcada?: unknown; kind?: unknown; ai_text?: unknown; neighborhoods?: unknown; contem_acesso?: unknown };
   const n = typeof j.marcada === "number" ? j.marcada - 1 : -1;
   const marked = Number.isInteger(n) && n >= 0 && n < i.marked.length ? n : null;
   const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -232,6 +232,8 @@ async function readRegional(i: RegionalContext, system: string[], evidence: stri
   // nunca corta frase no meio: o que não couber sai por frases inteiras; sem nenhuma que caiba, não marca
   const aiText = wholeSentences(text(j.ai_text, 2_000), REGIONAL_AUTO_TEXT_CHARS);
   if (!kind || !aiText) return null;
+  // fato do prédio nunca carrega acesso: sem o "não" explícito do classificador, descarta
+  if (j.estado === "predio" && j.contem_acesso !== false) return null;
   if (j.estado === "predio") return { state: "building", marked: null, kind, aiText, neighborhoods: null };
   return { state: "active", marked, kind: kind.charAt(0).toUpperCase() + kind.slice(1), aiText, neighborhoods: text(j.neighborhoods, 200) || null };
 }
@@ -245,6 +247,7 @@ export async function classifyRegional(i: RegionalContext & { teamText: string }
       "estado = ativa só quando a fala afirma que a situação é da região e está acontecendo.",
       "estado = encerrada só quando a fala afirma que uma das situações marcadas já terminou. Previsão, expectativa, silêncio ou mudança de assunto não encerram.",
       "estado = predio quando a fala informa um fato de agora que vale para o prédio todo (área, equipamento ou serviço comum às unidades), inclusive que voltou ao normal. O que é de uma acomodação só não é do prédio. Nesse caso, o kind nomeia o assunto e o ai_text diz o fato como a equipe o afirmou, sem nomes, unidades, senhas, códigos nem telefones.",
+      "Com estado = predio, responda também o campo contem_acesso: true se a fala traz ou descreve senha, código, chave ou outro meio de entrar, mesmo em palavras; false só quando não traz nenhum.",
     ];
     return await readRegional(i, system, `Fala da equipe: """${i.teamText.slice(0, 800)}"""`, deps.llm ?? defaultLlm, true);
   } catch {
