@@ -104,7 +104,7 @@ export async function composeInstructedReply(i: InstructInput, deps: { llm?: Llm
   try {
     const forbidden = i.forbidden.filter((v) => v.trim().length >= 3 && !i.instruction.includes(v.trim()));
     const r = await (deps.llm ?? defaultLlm)(buildInstructPrompt(i), {
-      maxOutputTokens: 700,
+      maxOutputTokens: 800,
       forbidden,
       cost: { origin: "team_assist.instructed_reply", conversationId: i.conversationId },
     });
@@ -112,7 +112,7 @@ export async function composeInstructedReply(i: InstructInput, deps: { llm?: Llm
     const j = r.json as { needs_reply?: unknown; reply?: unknown; learning?: unknown };
     const raw = typeof j.reply === "string" ? j.reply : "";
     const reply = shapeForVoice(raw, i.voice);
-    const needsReply = j.needs_reply === true && reply.length > 0 && reply.length <= 1200 && !/https?:\/\//i.test(raw);
+    const needsReply = j.needs_reply === true && reply.length > 0 && reply.length <= 3000 && !/https?:\/\//i.test(raw);
     if (needsReply && forbidden.some((v) => reply.includes(v.trim()) || raw.includes(v.trim()))) return null;
     let learning: InstructResult["learning"] = null;
     const l = j.learning as { statement?: unknown; category?: unknown } | null;

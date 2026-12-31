@@ -14,7 +14,7 @@ import type { TeamEffect } from "@/lib/team-decision";
 import { languageLine, shapeForVoice, type ChannelVoice } from "@/lib/guest-ai/turn/channel-voice";
 import { formatHour, type DecisionIntent, type DecisionKind } from "@/lib/guest-ai-decision";
 
-export const DECISION_REPLY_MAX_OUTPUT_TOKENS = 220;
+export const DECISION_REPLY_MAX_OUTPUT_TOKENS = 800;
 export const DECISION_REPLY_TIMEOUT_MS = 8_000;
 
 export interface DecisionReplyInput {
@@ -226,7 +226,7 @@ export async function generateDecisionReply(
     if (!text) return fallback("empty");
     if (leaks(text, forbidden) || leaks(r.text, forbidden)) return fallback("protected_data");
     if (/https?:\/\//i.test(r.text)) return fallback("link");
-    if (text.length > 700) return fallback("too_long");
+    if (text.length > 3000) return fallback("too_long");
     return { text, source: "model" };
   } catch {
     return fallback("model_failed");
