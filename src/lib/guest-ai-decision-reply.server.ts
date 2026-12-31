@@ -9,6 +9,7 @@
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmMessage, LlmResult } from "@/lib/guest-ai/llm/contracts";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
+import { AI_TEAM_RELAY_PRINCIPLES } from "@/lib/ai-principles";
 import type { TeamEffect } from "@/lib/team-decision";
 import { languageLine, shapeForVoice, type ChannelVoice } from "@/lib/guest-ai/turn/channel-voice";
 import { formatHour, type DecisionIntent, type DecisionKind } from "@/lib/guest-ai-decision";
@@ -119,8 +120,9 @@ export function buildDecisionReplyPrompt(i: DecisionReplyInput): LlmMessage[] {
   const system = [
     `Você é o concierge do imóvel "${i.propertyName}" e vai responder UMA mensagem ao hóspede.`,
     "Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.",
+    AI_TEAM_RELAY_PRINCIPLES,
     languageLine(i.voice),
-    "Escreva em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.",
+    "Escreva em tom gentil, acolhedor e consultivo. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.",
     "Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.",
     ...(refuses(i)
       ? [

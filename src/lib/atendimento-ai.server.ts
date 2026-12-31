@@ -13,6 +13,7 @@
  *    não um defeito do imóvel? Só gera a SUGESTÃO de marcar; quem confirma é a equipe.
  * Falha do modelo ⇒ resultado seguro (sem envio / sem aviso / sem sugestão). Nunca lança.
  */
+import { AI_TEAM_RELAY_PRINCIPLES } from "@/lib/ai-principles";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmMessage } from "@/lib/guest-ai/llm/contracts";
 import type { AiCostContext } from "@/lib/ai-cost/ledger";
@@ -73,6 +74,7 @@ export interface InstructResult {
 export function buildInstructPrompt(i: InstructInput): LlmMessage[] {
   const system = [
     `Você é o concierge do imóvel "${i.propertyName}". A equipe deu uma instrução para você levar ao hóspede.`,
+    AI_TEAM_RELAY_PRINCIPLES,
     "1) Leia a conversa. Se, depois da última mensagem do hóspede, a equipe já respondeu o ponto que a instrução trata, não envie nada (needs_reply=false). Envie só o que ainda está em aberto, sem repetir nem contradizer a equipe.",
     `2) Se for preciso responder, redija UMA mensagem com as suas palavras, a partir da instrução da equipe, curta, acolhedora e objetiva, sem Markdown, sem links, sem dizer que consultou a equipe e sem prometer o que a instrução não diz. ${languageLine(i.voice)}`,
     i.teach
