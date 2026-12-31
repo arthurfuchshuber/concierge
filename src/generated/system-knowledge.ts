@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-31T12:41:45.538Z";
+export const GENERATED_AT = "2026-12-31T12:51:42.443Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8608,6 +8608,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/tools/web-search.ts",
     "audience": [],
     "content_hash": "28c404cd77b4de539b3a894d9c70d63a"
+  },
+  {
+    "doc_key": "rule:REGIONAL_EXTERNAL_MARK",
+    "kind": "rule",
+    "title": "Regra — REGIONAL_EXTERNAL_MARK",
+    "content": "Abre o texto de uma situação marcada a partir de fonte externa (sem coluna de origem no banco). Fica visível na\nfaixa; quando a equipe reescreve ou reafirma, o texto passa a ser dela e a marca sai.",
+    "source_path": "src/lib/regional-situation.ts",
+    "audience": [],
+    "content_hash": "2548ad5606163d49acce8e8b8dc7e5f8"
   },
   {
     "doc_key": "rule:REGIONAL_VALIDITY_HOURS",

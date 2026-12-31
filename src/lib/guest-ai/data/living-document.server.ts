@@ -14,7 +14,7 @@ import { LIVING_DOCUMENT_MAX, normalizeLivingRows, type LivingDocumentLoad } fro
 import { GuestAiAbortedError, abortableDb, getGuestAiDb, throwIfAborted, type GuestAiDb } from "./client.server";
 import { LIVING_DOCUMENT_COLUMNS, PROPERTY_CITY_COLUMNS, REGIONAL_SITUATION_COLUMNS, cols } from "./projections";
 import { cityKey } from "@/lib/city-key";
-import { regionalLivingStatement } from "@/lib/regional-situation";
+import { isExternalRegional, regionalLivingStatement } from "@/lib/regional-situation";
 
 export async function fetchLivingDocument(
   turn: ValidatedTurn,
@@ -66,7 +66,7 @@ export async function fetchLivingDocument(
               neighborhoods: String(r["neighborhoods"] ?? ""),
               aiText: String(r["ai_text"] ?? ""),
             }),
-            source: "team_instruction",
+            source: isExternalRegional(String(r["ai_text"] ?? "")) ? "fonte_externa" : "team_instruction",
             approvedAt: (r["starts_at"] as string | null) ?? null,
           });
         }

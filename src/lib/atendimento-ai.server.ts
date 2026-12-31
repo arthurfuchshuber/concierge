@@ -203,6 +203,13 @@ function markedLines(marked: RegionalContext["marked"]): string {
     : "Situações já marcadas: nenhuma.";
 }
 
+function wholeSentences(value: string, max: number): string {
+  if (value.length <= max) return value;
+  const ends = [...value.slice(0, max + 1).matchAll(/[.!?](?=\s)/g)];
+  const last = ends.at(-1);
+  return last ? value.slice(0, last.index + 1) : "";
+}
+
 async function readRegional(i: RegionalContext, system: string[], evidence: string, llm: Llm): Promise<RegionalReading | null> {
   const user = [`Cidade do imóvel: ${i.city}`, markedLines(i.marked), `O que o hóspede relatou: """${i.guestContext.slice(0, 800)}"""`, evidence].join("\n");
   const r = await llm(
@@ -221,7 +228,8 @@ async function readRegional(i: RegionalContext, system: string[], evidence: stri
   if (j.estado === "encerrada") return marked === null ? null : { state: "ended", marked, kind: "", aiText: "", neighborhoods: null };
   if (j.estado !== "ativa") return null;
   const kind = text(j.kind, 80);
-  const aiText = text(j.ai_text, REGIONAL_AUTO_TEXT_CHARS);
+  // nunca corta frase no meio: o que não couber sai por frases inteiras; sem nenhuma que caiba, não marca
+  const aiText = wholeSentences(text(j.ai_text, 2_000), REGIONAL_AUTO_TEXT_CHARS);
   if (!kind || !aiText) return null;
   return { state: "active", marked, kind: kind.charAt(0).toUpperCase() + kind.slice(1), aiText, neighborhoods: text(j.neighborhoods, 200) || null };
 }

@@ -311,7 +311,7 @@ describe("o que o turno registra e aciona", () => {
     // o falso não faz a junção do banco: a cidade vai na própria linha da conversa
     Object.assign(t["property_chat_conversations"]![0]!, { properties: { owner_id: OWNER, city: "Foz do Iguaçu", address: "Rua Um, 60" } });
     const a = await attend(t, [{ tool: "search_web", args: { query: "falta de energia Foz do Iguacu agora", recency: "dia" } }, says({ reply: "Há um desligamento na região.", groundedOn: [] })]);
-    expect(a.wrote("guest_ai_regional_situations")).toEqual([expect.objectContaining({ status: "active", kind: "Falta de energia", city: "Foz do Iguaçu" })]);
+    expect(a.wrote("guest_ai_regional_situations")).toEqual([expect.objectContaining({ status: "active", kind: "Falta de energia", city: "Foz do Iguaçu", ai_text: "Fonte externa: Há um desligamento na região." })]);
     expect(a.events("guest_ai.regional_marked")).toHaveLength(1);
   });
 

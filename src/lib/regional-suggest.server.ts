@@ -7,7 +7,7 @@
  */
 import { cityKey } from "@/lib/city-key";
 import type { RegionalReading, RegionalSource } from "@/lib/atendimento-ai.server";
-import { REGIONAL_DEFAULT_NEIGHBORHOODS, regionalExpiresAt } from "@/lib/regional-situation";
+import { REGIONAL_DEFAULT_NEIGHBORHOODS, REGIONAL_EXTERNAL_MARK, regionalExpiresAt } from "@/lib/regional-situation";
 
 const AUTO_VALIDITY_HOURS = 6;
 /** Depois que uma pessoa encerra ou dispensa, a fonte externa não remarca a cidade por este tempo. */
@@ -100,7 +100,7 @@ async function apply(s: NonNullable<Awaited<ReturnType<typeof scope>>>, conversa
       city: s.city,
       kind: reading.kind,
       neighborhoods: reading.neighborhoods ?? REGIONAL_DEFAULT_NEIGHBORHOODS,
-      ai_text: reading.aiText,
+      ai_text: basis.origin === "external_search" ? REGIONAL_EXTERNAL_MARK + reading.aiText : reading.aiText,
       status: "active",
       starts_at: iso,
       expires_at: regionalExpiresAt(now, AUTO_VALIDITY_HOURS),

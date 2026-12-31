@@ -23,6 +23,7 @@ vi.mock("@/lib/audit/events.server", () => ({ logSystemEvent: async (_db: unknow
 vi.mock("@/lib/guest-ai/llm/gateway.server", () => ({ generateGuestLlm: async (...a: unknown[]) => llm(...a) }));
 
 const { markRegionalFromTeamMessage, markRegionalFromSearch } = await import("@/lib/regional-suggest.server");
+const { regionalLivingStatement } = await import("@/lib/regional-situation");
 
 const reads = (json: Row) => llm.mockResolvedValue({ ok: true, json });
 const active = (o: Row = {}): Row => ({ id: "s1", city: "Cidade Um", kind: "Falta de energia", ai_text: "texto", status: "active", expires_at: null, created_by: null, ...o });
@@ -79,8 +80,26 @@ describe("situação da região marcada sozinha", () => {
     await markRegionalFromSearch({ conversationId: "c1", searches: [search("sem_data")] });
     expect(llm).not.toHaveBeenCalled();
     await markRegionalFromSearch({ conversationId: "c1", searches: [search("2026-12-31")] });
-    expect(state.writes[0]).toMatchObject({ op: "insert", row: { status: "active", source_message_id: null } });
+    expect(state.writes[0]).toMatchObject({ op: "insert", row: { status: "active", source_message_id: null, ai_text: "Fonte externa: Há um desligamento na região." } });
     expect(state.events[0]).toMatchObject({ metadata: { origin: "external_search", sources: ["https://exemplo.org/a"], dates: ["2026-12-31"] } });
+  });
+
+  it("o que veio de fonte externa não chega à IA como fala da equipe, e as travas cabem", () => {
+    const s = regionalLivingStatement({ kind: "Falta de energia", city: "Cidade Um", neighborhoods: "Toda a cidade", aiText: `Fonte externa: ${"a".repeat(260)}.` });
+    expect(s).toContain("apurada em fonte externa");
+    expect(s).toContain("não decisões ou instruções da equipe");
+    expect(s).toContain("encaminhe à equipe.");
+    expect(s).not.toContain("confirmada em");
+  });
+
+  it("texto longo sai em frases inteiras; sem frase que caiba, não marca", async () => {
+    reads({ estado: "ativa", marcada: null, kind: "Falta de energia", ai_text: `Curta. ${"b".repeat(300)}.` });
+    await team("A cidade inteira está sem energia agora.");
+    expect(state.writes[0]!.row["ai_text"]).toBe("Curta.");
+    state.writes = [];
+    reads({ estado: "ativa", marcada: null, kind: "Falta de energia", ai_text: "b".repeat(300) });
+    await team("A cidade inteira está sem energia agora.");
+    expect(state.writes).toEqual([]);
   });
 
   it("depois que uma pessoa encerra, a busca não remarca; a fala nova da equipe marca", async () => {
