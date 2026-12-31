@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-31T12:47:11.638Z";
+export const GENERATED_AT = "2026-12-31T13:00:18.777Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8610,13 +8610,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28c404cd77b4de539b3a894d9c70d63a"
   },
   {
+    "doc_key": "rule:REGIONAL_EXTERNAL_MARK",
+    "kind": "rule",
+    "title": "Regra — REGIONAL_EXTERNAL_MARK",
+    "content": "Abre o texto de uma situação marcada a partir de fonte externa (sem coluna de origem no banco). Fica visível na\nfaixa; quando a equipe reescreve ou reafirma, o texto passa a ser dela e a marca sai.",
+    "source_path": "src/lib/regional-situation.ts",
+    "audience": [],
+    "content_hash": "2548ad5606163d49acce8e8b8dc7e5f8"
+  },
+  {
     "doc_key": "rule:REGIONAL_VALIDITY_HOURS",
     "kind": "rule",
     "title": "Regra — REGIONAL_VALIDITY_HOURS",
-    "content": "SITUAÇÃO REGIONAL (mockups REG-D/M 01–03, ATD-D14/D15, aprovados em 23–26/11/2026) — parte PURA.\n\nA equipe confirma que um problema é da REGIÃO (falta de energia, de água, de internet, temporal) e não do\nimóvel; a IA nunca decide isso sozinha. Enquanto a situação está ativa, a IA usa o texto da equipe com os\nhóspedes da mesma cidade da conta que relatarem o mesmo problema. Defeito dentro do imóvel nunca entra.",
+    "content": "SITUAÇÃO REGIONAL (mockups REG-D/M 01–03, ATD-D14/D15, aprovados em 23–26/11/2026) — parte PURA.\n\nUm problema da REGIÃO (e não do imóvel) é marcado sozinho pela fala da equipe ou por uma fonte externa que\nconfirme o relato do hóspede (31/12/2026, pedido do titular); a equipe também marca, edita e encerra pela tela.\nEnquanto a situação está ativa, a IA usa o texto com os hóspedes da mesma cidade da conta que relatarem o mesmo\nproblema. Defeito dentro do imóvel nunca entra.",
     "source_path": "src/lib/regional-situation.ts",
     "audience": [],
-    "content_hash": "8e617f26d8de9dfb0262402f1fddd4eb"
+    "content_hash": "d32f4a2d0150af8a592af6aa75991dc5"
   },
   {
     "doc_key": "rule:registerBtgWebhook",
@@ -12042,10 +12051,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/atendimento-ai.server.ts:0",
     "kind": "rule",
     "title": "Regra em atendimento-ai.server.ts",
-    "content": "IA DO ATENDIMENTO — leituras e redações pedidas pela equipe na tela (mockups ATD-D12/D13/D14, REG-D01,\naprovados em 24–26/11/2026). Modelo de baixo custo (Gemini Flash), JSON curto, sem ferramentas. Nenhum texto\npronto ao hóspede: as instruções descrevem comportamento e limites; quem redige é o modelo (16/11/2026).\n\n - `composeInstructedReply`: a equipe escreve a instrução do seu jeito (\"Instruir a IA\"); a IA lê a conversa e\n decide se AINDA é preciso responder ao hóspede (se a equipe já respondeu o ponto, não manda nada; só o que\n ficou em aberto, sem repetir nem contradizer a equipe), redige a resposta no idioma do canal e, se pedido,\n resume a instrução como aprendizado duradouro do imóvel (categoria fechada).\n - `instructionScopeWarning`: instrução sobre algo FÍSICO marcada para vários imóveis ⇒ aviso ESPECÍFICO do que\n difere em cada imóvel (25/11/2026: nunca genérico como \"essa instrução fala do portão\").\n - `classifyRegional`: a fala da equipe descreve uma situação da REGIÃO (energia, água, internet, temporal) e\n não um defeito do imóvel? Só gera a SUGESTÃO de marcar; quem confirma é a equipe.\nFalha do modelo ⇒ resultado seguro (sem envio / sem aviso / sem sugestão). Nunca lança.",
+    "content": "IA DO ATENDIMENTO — leituras e redações pedidas pela equipe na tela (mockups ATD-D12/D13/D14, REG-D01,\naprovados em 24–26/11/2026). Modelo de baixo custo (Gemini Flash), JSON curto, sem ferramentas. Nenhum texto\npronto ao hóspede: as instruções descrevem comportamento e limites; quem redige é o modelo (16/11/2026).\n\n - `composeInstructedReply`: a equipe escreve a instrução do seu jeito (\"Instruir a IA\"); a IA lê a conversa e\n decide se AINDA é preciso responder ao hóspede (se a equipe já respondeu o ponto, não manda nada; só o que\n ficou em aberto, sem repetir nem contradizer a equipe), redige a resposta no idioma do canal e, se pedido,\n resume a instrução como aprendizado duradouro do imóvel (categoria fechada).\n - `instructionScopeWarning`: instrução sobre algo FÍSICO marcada para vários imóveis ⇒ aviso ESPECÍFICO do que\n difere em cada imóvel (25/11/2026: nunca genérico como \"essa instrução fala do portão\").\n - `classifyRegional` / `classifyRegionalSources`: a fala da equipe, ou a busca feita para o hóspede, mostra uma\n situação da REGIÃO (e não um defeito do imóvel) ou o fim de uma já marcada? Na dúvida, nada (31/12/2026).\nFalha do modelo ⇒ resultado seguro (sem envio / sem aviso / sem marcação). Nunca lança.",
     "source_path": "src/lib/atendimento-ai.server.ts",
     "audience": [],
-    "content_hash": "89582b0771b7d33afa3c0c311412c330"
+    "content_hash": "40e7a2288907d4740b6f757c29a23cf3"
   },
   {
     "doc_key": "rule:src/lib/atendimento.functions.ts:501",
@@ -16074,10 +16083,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/regional-suggest.server.ts:0",
     "kind": "rule",
     "title": "Regra em regional-suggest.server.ts",
-    "content": "SUGESTÃO \"PARECE UMA SITUAÇÃO DA REGIÃO\" (mockup REG-D01/M01, 23/11/2026). Depois que a equipe fala com o\nhóspede, a IA lê a fala: se ela afirma um problema da região (e não do imóvel), grava uma SUGESTÃO presa à\nmensagem; a tela mostra o cartão logo abaixo dela com \"Marcar Situação Regional\" e \"Agora Não\". Nada vale para\noutros hóspedes antes de a equipe confirmar. Segundo plano, melhor esforço: nunca lança, nunca atrasa o envio.",
+    "content": "SITUAÇÃO REGIONAL MARCADA SOZINHA (31/12/2026, pedido do titular; antes era só a sugestão do REG-D01). Duas\nportas: a fala da equipe ao hóspede, e a busca na web que a IA do hóspede fez quando confirma o que ele relatou\n(relato sozinho não marca). Encerra com fala clara da equipe ou confirmação atual de que terminou; o vencimento\nnão conta como normalização. Na dúvida, nada. A equipe segue podendo editar e encerrar na faixa da conversa.\nCada marcação, renovação e encerramento vira um evento com origem e fundamento. Segundo plano: nunca lança.",
     "source_path": "src/lib/regional-suggest.server.ts",
     "audience": [],
-    "content_hash": "ec45d014d0ccf0d9d78b1a5ed189a7b8"
+    "content_hash": "d32b978a16f0fca42ad81ad6a50af5df"
   },
   {
     "doc_key": "rule:src/lib/relative-day.tsx:0",

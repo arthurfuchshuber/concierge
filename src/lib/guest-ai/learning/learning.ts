@@ -260,7 +260,8 @@ export interface LivingDocumentItem {
   id: string;
   category: LearningCategory;
   statement: string;
-  source: LearningSource;
+  /** `fonte_externa`: situação da região apurada fora, nunca ensino nem decisão da equipe. */
+  source: LearningSource | "fonte_externa";
   approvedAt: string | null;
 }
 

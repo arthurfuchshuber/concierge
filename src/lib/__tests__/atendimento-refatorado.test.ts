@@ -88,7 +88,7 @@ describe("faixa e registro da decisão (ATD-D04/M05, D18/M21)", () => {
 describe("situação regional (REG-D/M 01–03)", () => {
   it("frase para a IA com cidade/bairros e as travas (sem texto pronto ao hóspede)", () => {
     const s = regionalLivingStatement({ kind: "Falta de energia", city: "Foz do Iguaçu", neighborhoods: "Toda a cidade", aiText: "A Copel prevê volta às 18h." });
-    expect(s).toMatch(/^Situação regional confirmada pela equipe em Foz do Iguaçu: Falta de energia\./);
+    expect(s).toMatch(/^Situação regional confirmada em Foz do Iguaçu: Falta de energia\./);
     expect(s).toMatch(/nunca cite outros hóspedes ou imóveis/);
     expect(s).toMatch(/problema do imóvel e encaminhe à equipe/);
     expect(s.length).toBeLessThanOrEqual(600);

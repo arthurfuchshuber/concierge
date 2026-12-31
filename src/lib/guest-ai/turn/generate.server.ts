@@ -268,6 +268,8 @@ export interface TurnGenerateDeps {
    * confirmada (o "usada em N conversas" da faixa). Padrão: `recordRegionalUse`; melhor esforço.
    */
   regionalUse?: (input: { situationIds: string[]; conversationId: string }) => Promise<unknown>;
+  /** Busca do turno que pode confirmar (ou encerrar) uma situação da região. Fora do módulo: a IA não grava no banco. */
+  regionalFromSearch?: (input: { conversationId: string; searches: Array<{ result: string; urls: readonly string[] }> }) => Promise<unknown>;
 }
 
 /** Prazo máximo do registro de "não avançou": a auditoria nunca atrasa a resposta além disto. */
@@ -1908,6 +1910,20 @@ export async function generateGuestAiTurn(
             })),
           )
         : Promise.resolve();
+    // situação da região: só quando uma busca deste turno chegou ao modelo; em segundo plano, depois da resposta
+    const searches = toolUses.filter((u) => u.delivered && u.o.ok && u.o.name === "search_web").map(({ o }) => ({ result: o.content, urls: o.sources ?? [] }));
+    const regionalMarker =
+      deps.regionalFromSearch ?? (deps.store ? null : async (i: { conversationId: string; searches: Array<{ result: string; urls: readonly string[] }> }) => (await import("@/lib/regional-suggest.server")).markRegionalFromSearch(i));
+    if (searches.length && regionalMarker) {
+      try {
+        const { runInBackground } = await import("@/lib/background.server");
+        await runInBackground(async () => {
+          await regionalMarker({ conversationId: turn.conversationId, searches });
+        });
+      } catch {
+        console.error("[ia-turno] marcação da situação regional falhou");
+      }
+    }
     if (traceWriter) await recordGenerationTrace(traceWriter, {
       suggestion_id: claimed.suggestionId,
       autonomous: true,
