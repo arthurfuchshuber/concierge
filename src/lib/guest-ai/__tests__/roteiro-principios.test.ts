@@ -80,3 +80,16 @@ describe("o problema de agora abre a resposta (31/12)", () => {
     }
   });
 });
+
+describe("falhas das primeiras respostas do roteiro por princípios (31/12)", () => {
+  // O modelo não roda aqui: o teste garante que cada falha observada continua coberta por um princípio no roteiro.
+  const prompt = buildSystemPrompt("airbnb", undefined, { principles: true });
+  it.each([
+    ["compromisso declarado sem o tipo correspondente", "commitments e commitmentKinds devem ter sempre o mesmo tamanho e a mesma ordem. Sem promessa de ação futura, ambos ficam vazios."],
+    ["aviso prometido sem pergunta à equipe", "Só prometa retorno ou aviso futuro quando houver pergunta à equipe efetivamente registrada no turno e a resposta depender dela. Nunca prometa iniciativa futura sem ação correspondente."],
+    ["desconhecimento dito como registro ou sistema", "Nunca transfira ao hóspede detalhes internos sobre registros, sistemas ou ferramentas."],
+    ["previsão do tempo que ninguém pediu", "Dado consultado que ninguém pediu só entra quando muda o que a pessoa precisa decidir ou fazer agora."],
+  ])("%s", (_falha, principio) => {
+    expect(prompt.split(principio)).toHaveLength(2);
+  });
+});
