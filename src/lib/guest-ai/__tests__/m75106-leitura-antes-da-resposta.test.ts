@@ -67,7 +67,7 @@ describe("chave desligada", () => {
   });
   it("roteiro idêntico e leitura não pedida segue recusada como chave desconhecida", () => {
     for (const s of ["airbnb", "whatsapp", "guide_chat"] as const) {
-      expect(buildSystemPrompt(s, undefined, { interpretation: false })).toBe(buildSystemPrompt(s));
+      expect(buildSystemPrompt(s, { interpretation: false })).toBe(buildSystemPrompt(s));
       expect(buildSystemPrompt(s)).not.toContain('"interpretation"');
     }
     expect(parseDecision({ ...base, interpretation: reading })).toMatchObject({

@@ -109,8 +109,8 @@ describe("mesmas palavras, mesma ordem", () => {
   it.each(cases)("%j", (extra) => {
     for (const phase of ["inquiry", "pre_stay", "in_stay", "unknown"] as const) {
       const shared = { phase, credentialDecision: true, guideSections: true };
-      const first = buildSystemPrompt("airbnb", undefined, shared).split("\n\n");
-      const old = buildSystemPrompt("airbnb", undefined, { ...shared, ...extra }).split("\n\n");
+      const first = buildSystemPrompt("airbnb", shared).split("\n\n");
+      const old = buildSystemPrompt("airbnb", { ...shared, ...extra }).split("\n\n");
       const onlyInRetry = old.filter((p) => !first.includes(p)).join("\n\n");
       expect(onlyInRetry).toContain(HEAD);
       expect(retrySuffix({ ...extra, phase })).toBe(onlyInRetry);

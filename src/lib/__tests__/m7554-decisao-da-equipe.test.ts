@@ -11,7 +11,6 @@ import { decidedFact, fallbackDecisionReply, type DecisionReplyInput } from "@/l
 import { checkRequestedEarlyCheckin, evaluateStayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
 import { resolvePropertyTimezone } from "@/lib/guest-ai/policy/timezone-source";
 import { evaluateTeamTopic } from "@/lib/guest-ai/policy/team-topic";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { cardTiming, grantedTime, nextFollowUp, parseTeamDecision, stayEndsAt } from "@/lib/team-decision";
 import { parseDecision } from "@/lib/guest-ai/orchestrator/decision";
@@ -753,29 +752,5 @@ describe("o texto e o roteiro", () => {
       "Se surgir a possibilidade de entrar antes, já avisamos você.",
     ])
       expect(blocks(bad), bad).toContain("text_completion_without_evidence");
-  });
-  it("pedido exploratório vai à equipe; perguntar só o horário, não", () => {
-    const p = buildSystemPrompt("airbnb");
-    expect(p).toMatch(/quer entrar antes, mesmo que só pergunte se daria, tem o pedido levado à equipe/);
-    expect(p).toMatch(/A resposta ao hóspede é sempre a mesma regra.*se surgir a possibilidade, avisamos por aqui.*nada de dizer que vai verificar, consultar ou voltar com resposta/);
-    expect(p).toMatch(/Pedido que uma regra desta casa já responde se responde por ela, sem anunciar consulta/);
-    expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por quem for/);
-    expect(p).toMatch(/Quem só pergunta o horário recebe o horário; entrar depois ou sair antes não precisa de liberação, e isso só se diz a quem pergunta se pode/);
-    expect(p).toMatch(/siga cuidando de todo o resto e do próprio ponto no que não depende dela/);
-    expect(p).toMatch(/Em teamDecision, a pergunta e as respostas prontas não levam valor, senha nem código/);
-  });
-  it("M7.5.93: à espera da equipe, a IA ajuda no próprio ponto sem inventar fato do imóvel; as regras próprias seguem iguais", () => {
-    const p = buildSystemPrompt("airbnb");
-    const rule = p.split("\n").find((l) => l.includes("Pergunta à equipe: primeiro a regra"))!;
-    expect(rule).toMatch(
-      /o que as fontes e a conversa já permitem concluir, o que a pessoa pode observar e contar, e o que o conhecimento geral ou a pesquisa esclarecem com segurança/,
-    );
-    expect(rule).toMatch(
-      /dito como geral e nunca como fato deste imóvel\. A decisão, a liberação de entrada e o que pode piorar a situação ficam com a equipe; a resposta dela volta por você\./,
-    );
-    // só esta regra ganhou a ajuda no próprio ponto
-    expect(p.split("do próprio ponto no que não depende dela")).toHaveLength(2);
-    expect(p).toMatch(/Entrada antecipada:[^\n]*o pedido vai à equipe sem que você conte/);
-    expect(p).toMatch(/Saída tardia: a resposta é não/);
   });
 });

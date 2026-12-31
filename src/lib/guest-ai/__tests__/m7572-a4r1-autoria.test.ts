@@ -16,7 +16,6 @@ import {
   fetchReservationAlteration,
   normalizeInitiatedBy,
 } from "@/lib/guest-ai/data/reservation-alteration.server";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 
@@ -268,31 +267,6 @@ describe("A4-R1 · fato ctx:alteracao_reserva", () => {
 
 describe("A4-R1 · compatibilidade com o Pilar 4.5 (prompt e fato)", () => {
   const surfaces = ["airbnb", "whatsapp", "guide_chat"] as const;
-  it("A4R1-16 prompt: host afasta a negativa SÓ para a proposta; hospede e desconhecida mantêm a trava; três superfícies", () => {
-    for (const s of surfaces) {
-      const t = buildSystemPrompt(s);
-      expect(t).toMatch(/Autoria do pedido de alteração/);
-      expect(t).toMatch(/autorização prévia e específica da casa para as datas propostas/);
-      expect(t).toMatch(
-        /afasta a negativa padrão de alterar só para essa proposta \(não vale para outras alterações\)/,
-      );
-      expect(t).toMatch(/Nunca diga que a solicitação está em análise pela equipe interna/);
-      expect(t).toMatch(
-        /nunca encaminhe para validação interna uma proposta já emitida pelo anfitrião/,
-      );
-      expect(t).toMatch(
-        /antes de o fato trazer alteracao_aplicada: proposta não é reserva modificada/,
-      );
-      expect(t).toMatch(/Com iniciativa hospede: siga o comportamento normal/);
-      expect(t).toMatch(
-        /Com iniciativa desconhecida: conduta neutra, sem atribuir a autoria a ninguém nem presumir autorização/,
-      );
-      // a regra geral de prazo encerrado (Pilar 4.5) continua escrita, inalterada
-      expect(t).toMatch(
-        /encerrado, também no Não reembolsável: nem cancelar sem custo nem alterar/,
-      );
-    }
-  });
   it("só o iniciador host carrega a autorização; guest, unknown e ausência de pedido não", () => {
     expect(String(fact("host").limite)).toMatch(/autorizacao previa e especifica/);
     for (const w of ["guest", "unknown"] as const)
@@ -300,50 +274,5 @@ describe("A4-R1 · compatibilidade com o Pilar 4.5 (prompt e fato)", () => {
     const nenhum = reservationAlterationFactValue(deriveAlterationState(res(), [], [], false));
     expect(String(nenhum.limite)).not.toMatch(/autorizacao/);
     expect(JSON.stringify(fact("host"))).not.toMatch(/bk-1|ev-1/);
-  });
-});
-
-describe("A4-R1 · ajustes do parecer do GPT (precedência e fluxo de encaminhamento)", () => {
-  const surfaces = ["airbnb", "whatsapp", "guide_chat"] as const;
-  it("A4R1-17 host + pedido_na_plataforma vale para as datas propostas mesmo com o prazo do Pilar 4.5 encerrado (precedência escrita antes da regra geral)", () => {
-    // o fato não depende do prazo de cancelamento: a autorização vem só da autoria e do estado
-    const f = fact("host");
-    expect(String(f.limite)).toMatch(
-      /autorizacao previa e especifica da casa SO para as datas propostas/,
-    );
-    for (const s of surfaces) {
-      const t = buildSystemPrompt(s);
-      const excecao = t.indexOf(
-        "PREVALECE sobre a negativa genérica de prazo encerrado (Pilar 4.5) logo abaixo, exclusivamente para as datas propostas",
-      );
-      const geral = t.indexOf(
-        "encerrado, também no Não reembolsável: nem cancelar sem custo nem alterar",
-      );
-      expect(excecao).toBeGreaterThan(-1);
-      expect(geral).toBeGreaterThan(excecao);
-      expect(t).toMatch(
-        /mesmo com o prazo de cancelamento sem custo encerrado; para qualquer outra alteração a regra geral segue valendo/,
-      );
-    }
-  });
-  it("A4R1-18 host + pedido_na_plataforma está fora do fluxo genérico de encaminhamento e de formalChangeRequests", () => {
-    for (const s of surfaces) {
-      const t = buildSystemPrompt(s);
-      const ex = t.indexOf(
-        "Exceção ao que segue: com ctx:alteracao_reserva em pedido_na_plataforma e iniciativa anfitriao",
-      );
-      const gen = t.indexOf(
-        "Fora essa exceção: pedido real de alterar a reserva ou cancelar: registre em formalChangeRequests",
-      );
-      expect(ex).toBeGreaterThan(-1);
-      expect(gen).toBeGreaterThan(ex);
-      expect(t).toMatch(
-        /não registre formalChangeRequests, não encaminhe nem abra nova solicitação interna para ela e não aplique a negativa de prazo encerrado às datas propostas/,
-      );
-      // a regra geral de registrar pedidos reais continua escrita para todos os outros casos
-      expect(t).toMatch(
-        /registre em formalChangeRequests \(a equipe é avisada em paralelo\) e nunca diga que foi ou será aprovado/,
-      );
-    }
   });
 });

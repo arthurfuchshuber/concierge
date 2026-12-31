@@ -301,8 +301,8 @@ describe("F · catálogo: a IA vê tipos e rótulos, nunca valores", () => {
     expect(f.aviso).toContain("não declare");
   });
   it("F04 o prompt com a chave pede v8, traz a seção de julgamento e não contém nenhum valor; sem a chave, nada disso", () => {
-    const on = buildSystemPrompt("airbnb", undefined, { credentialDecision: true });
-    const off = buildSystemPrompt("airbnb", undefined, {});
+    const on = buildSystemPrompt("airbnb", { credentialDecision: true });
+    const off = buildSystemPrompt("airbnb", {});
     expect(on).toContain("credentialDecision");
     expect(on).toContain("Credenciais: o que o hóspede precisa agora");
     expect(on).not.toContain("escreva [[CREDENCIAIS]] uma única vez onde eles entrariam");

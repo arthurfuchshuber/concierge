@@ -5,6 +5,7 @@ Leia antes de mudar qualquer arquivo desta pasta. Vale para pessoas e agentes.
 **Contrato imutável:** `GOVERNANCE.md` (8 pilares do titular desde 02/12/2026). Nenhuma mudança de prompt, persona, raciocínio, validação, dados ou canais pode violar, remover ou relaxar um pilar; mudar um pilar exige decisão expressa do titular registrada lá ANTES do código. Este arquivo detalha a operação; em conflito, vale o `GOVERNANCE.md`.
 
 ## Limites de responsabilidade
+- ROTEIRO ÚNICO (31/12/2026, titular: "deleta o roteiro antigo, tudo que engessa"): o roteiro do hóspede é `system-prompt-principles.ts` + segurança, canal e correção em `system-prompt.ts`. O roteiro antigo, `persona.ts` e a chave `GUEST_AI_PRINCIPLES_PROMPT` foram apagados; voltar é reverter o commit. Entradas abaixo que citam o roteiro antigo ou a persona são histórico. Regra nova entra como princípio, substituindo texto quando possível.
 - `slot.server.ts` é o ÚNICO ponto que os canais chamam. Contrato: só identificadores (`surface`, `conversationId`, `messageId`, `expectedOwnerId?`). Nunca cliente de banco, imóvel, dono, nome ou texto vindos do canal. Hoje devolve `null` (fallback humano); o Context Engine ainda não é chamado daqui.
 - `data/` RECUPERA dados. `context/` ORGANIZA o `GuestContext`. `policy/` DECIDE o que é permitido. Nenhuma camada faz o trabalho da outra.
 - `policy/` é pura: não importa `data/`, não consulta banco, rede nem relógio (`Date.now()`/`new Date()` proibidos; o instante chega por parâmetro). As políticas não geram frases nem roteiros de conversa.

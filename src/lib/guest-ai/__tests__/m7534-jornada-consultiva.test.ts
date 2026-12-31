@@ -33,25 +33,8 @@ describe("fato ctx:ocorrencias_da_estadia (só o registrado)", () => {
 });
 
 describe("roteiro: consultiva com critério, despedida com leveza", () => {
-  for (const phase of ["inquiry", "pre_stay", "in_stay", "post_checkout"] as const) {
-    it(`fase ${phase}`, () => {
-      const p = buildSystemPrompt("airbnb", undefined, { phase });
-      expect(p).toContain("Com o check-in já concluído, você também pode ser consultiva");
-      expect(p).toContain("uma por vez; se ele não demonstrar interesse, não insista nem retome");
-      expect(p).toContain("cabe uma única sugestão breve");
-      expect(p).not.toContain("vale mais que o silêncio");
-      expect(p).toContain("Com problema em aberto ou a pessoa incomodada, cuide disso e do que ela perguntar; sugestão ou assunto nosso fica para outra hora");
-    });
-  }
-  it("a avaliação some com problema, queixa ou dúvida; o convite para voltar não depende disso", () => {
-    const p = buildSystemPrompt("airbnb", undefined, { phase: "in_stay" });
-    expect(p).toContain("Só peça avaliação se ctx:ocorrencias_da_estadia trouxer zero e o histórico não tiver queixa; sem esse fato, não peça.");
-    expect(p).toContain("sem oferecer condição especial");
-    expect(p).not.toMatch(/não (faça|dê) (o )?convite/i);
-    expect(p).not.toMatch(/desconto[^.]*voltar|voltar[^.]*desconto/i);
-  });
   it("sem frase pronta de avaliação ou de convite", () => {
-    const p = buildSystemPrompt("airbnb", undefined, { phase: "in_stay" });
+    const p = buildSystemPrompt("airbnb", { phase: "in_stay" });
     expect(p).not.toMatch(/deixe (uma|sua) avalia/i);
     expect(p).not.toMatch(/esperamos (você|vocês) (de volta|novamente)/i);
   });

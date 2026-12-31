@@ -7,7 +7,6 @@ import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { buildGuestContext } from "@/lib/guest-ai/context/builder.server";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { loadPriorIncidents, summaryIsClear } from "@/lib/guest-ai-incidents/property-history.server";
 import { IDS, makeDb } from "./helpers/fixtures";
 import { CONV, MSG, conversationContext, row } from "./helpers/b21-fixtures";
@@ -133,10 +132,4 @@ describe("do banco ao texto que a IA lê", () => {
     expect(await prompt([])).not.toContain("ocorrencias_de_outras_estadias");
     expect(await prompt([inc()], "guest_ai_incidents")).toContain("leitura_indisponivel_nao_conclua_que_nunca_aconteceu");
   });
-});
-
-it("roteiro: uso interno, nunca fundamento do que se diz ao hóspede; a repetição julgada vai à equipe", () => {
-  const p = buildSystemPrompt("airbnb");
-  expect(p).toMatch(/inclusive de outras estadias\) é só para você .* nunca é fundamento do que você diz ao hóspede/);
-  expect(p).toMatch(/se julgar que o problema de agora é o mesmo de antes, conte isso à equipe.* sem dado de quem se hospedou antes/);
 });

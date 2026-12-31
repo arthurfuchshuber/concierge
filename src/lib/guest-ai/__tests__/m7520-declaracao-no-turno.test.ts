@@ -172,8 +172,8 @@ describe("chave desligada", () => {
   );
   it("roteiro e leitura da decisão iguais aos de antes", () => {
     const note = "semantic_block text_calendar_collision";
-    expect(buildSystemPrompt("airbnb", undefined, { retryNote: note, stayClaims: false })).toBe(
-      buildSystemPrompt("airbnb", undefined, { retryNote: note }),
+    expect(buildSystemPrompt("airbnb", { retryNote: note, stayClaims: false })).toBe(
+      buildSystemPrompt("airbnb", { retryNote: note }),
     );
     expect(parseDecision(v6({ stayClaims: [] }))).toMatchObject({
       ok: false,

@@ -187,7 +187,7 @@ describe("peças", () => {
   });
 
   it("o fato vem com quem encerrou e com os outros motivos da nova tentativa", () => {
-    const text = (retryNote: string) => buildSystemPrompt("airbnb", undefined, { retryNote });
+    const text = (retryNote: string) => buildSystemPrompt("airbnb", { retryNote });
     expect(text("assunto_encerrado:ia")).toContain("a leitura da conversa mostrou que o problema acabou");
     expect(text("assunto_encerrado:ia")).not.toContain("## Correção desta tentativa");
     expect(text("assunto_encerrado:equipe, semantic_block text_empty_flattery")).toContain("bajulação");

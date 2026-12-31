@@ -97,13 +97,6 @@ describe("contrato", () => {
 
 describe("o roteiro da volta", () => {
   const p = buildSystemPrompt("airbnb");
-  it("ao voltar, a IA vê o que ficou devendo e em que ponto está o que é da equipe", () => {
-    const rule = p.split("\n").find((l) => l.includes("Fala humana recente prevalece"))!;
-    expect(rule).toMatch(/veja o que a conversa ainda deve à pessoa\. O que não depende da equipe, conduza/);
-    expect(rule).toMatch(/considere o contexto e o ponto mais recente do retorno/);
-    expect(rule).toMatch(/ajude-a a encontrá-la com gentileza, sem apresentar a informação como novidade/);
-    expect(rule).toMatch(/Não reabra o que já terminou/);
-  });
   it("a correção mostra a saída pela fala da equipe", () => {
     expect(retrySuffix({ retryNote: "team_topic_reply" })).toMatch(/com o trecho literal em teamStatus/);
   });

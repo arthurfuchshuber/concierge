@@ -219,10 +219,4 @@ describe("M7.5.4 · compositor e roteiro", async () => {
     expect(c).not.toContain("ctx:pendencia_aberta");
     expect(c).toContain("ctx:retomada_de_contato");
   });
-
-  it("roteiro: exceção do cumprimento com ctx:pendencia_aberta", () => {
-    expect(buildSystemPrompt("airbnb")).toMatch(
-      /Exceção: com ctx:pendencia_aberta \(ele só cumprimentou depois de uma pergunta sua ainda sem resposta\), sem novo cumprimento e sem o nome; retome o assunto numa frase curta, sem repetir a pergunta inteira\./,
-    );
-  });
 });

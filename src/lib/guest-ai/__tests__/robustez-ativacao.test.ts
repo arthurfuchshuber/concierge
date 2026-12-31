@@ -16,7 +16,6 @@ import { validateSemantics } from "@/lib/guest-ai/validation/semantic-validator"
 import { analyzeReplyCommitments } from "@/lib/guest-ai/validation/commitment-text";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
-import { PERSONA_VERSION, personaPrinciples } from "@/lib/guest-ai/persona";
 import { TURN_DEFAULT_LISTING_DAILY_COST_USD, turnListingDailyCostUsd } from "@/lib/guest-ai/turn/contracts";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { ctx, v3 } from "./helpers/b23-chain";
@@ -93,19 +92,6 @@ describe("2 · validação semântica não força rota para dúvida", () => {
 
 describe("3 · item comum fora do cadastro não é negado sem fonte", () => {
   const p = buildSystemPrompt("airbnb");
-  it("roteiro: ausência no cadastro não prova falta; confirmados da categoria; missingInformation; sem encaminhar (02/12)", () => {
-    expect(p).toMatch(/Itens da casa fora do cadastro/);
-    expect(p).toMatch(/item comum que ela não cita não se afirma nem se nega/);
-    expect(p).toMatch(/também não se nega sem fonte/);
-    expect(p).toMatch(/registre o item em missingInformation/);
-    expect(p).toMatch(/isso não vira encaminhamento/);
-    expect(p).not.toMatch(/conferirem um item da casa/);
-  });
-  it("persona: sem repetir o princípio do roteiro, versão nova", () => {
-    expect(PERSONA_VERSION).toBe("persona.2026-12-31.3");
-    // M7.5.55: o princípio fica uma vez só, no roteiro
-    expect(personaPrinciples().map((x) => x.id)).not.toContain("no_false_absence");
-  });
   it("a oferta de conferir não é compromisso; o repasse de fato exige encaminhamento (team_relay)", () => {
     const oferta = "Na cozinha estão confirmados micro-ondas, cafeteira e sanduicheira. Se o liquidificador for importante para você, posso pedir para a equipe conferir nos armários.";
     expect(analyzeReplyCommitments(oferta, { officialCheckin: "15:00", officialCheckout: "11:00" }).claims).toEqual([]);

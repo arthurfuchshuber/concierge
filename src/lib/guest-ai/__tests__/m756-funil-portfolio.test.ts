@@ -30,7 +30,7 @@ import {
 } from "@/lib/guest-ai/portfolio-funnel";
 import { PORTFOLIO_READ_LIMITS, fetchPortfolioListings } from "@/lib/guest-ai/data/property-calendar.server";
 import { queryPortfolio } from "@/lib/guest-ai/tools/portfolio-search";
-import type { GuestToolContext, PortfolioListing, PortfolioSearchResult } from "@/lib/guest-ai/tools/contracts";
+import { GuestToolContext, PortfolioListing } from "@/lib/guest-ai/tools/contracts";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -278,30 +278,9 @@ describe("F7 · o funil só tem contagens", () => {
 describe("F8–F12 · condução pelo roteiro", () => {
   const prompt = buildSystemPrompt("airbnb");
   const para = prompt.split("\n").find((l) => l.startsWith("Portfólio sem opção")) ?? "";
-  it("F8 cada motivo tem condução própria, sem encaminhar", () => {
-    for (const m of PORTFOLIO_NO_OPTION_REASONS) expect(para).toContain(m);
-    expect(para).toMatch(/sem encaminhar à equipe/);
-    expect(para).toMatch(/sem afirmar que não existe unidade quando elas existem/);
-  });
-  it("F9 dividir o grupo só depois da confirmação do hóspede", () => {
-    expect(para).toMatch(/pergunte se aceita e como dividiria; só depois do sim consulte de novo/);
-  });
-  it("F10 unidade para parte do grupo não é solução para todos", () => {
-    expect(para).toMatch(/nunca é apresentada como solução para todos/);
-    expect(para).toMatch(/cada uma vier livre nas mesmas datas/);
-  });
-  it("F5/F11 consulta indisponível não é ausência; vazio responde ok sem campo de encaminhamento", async () => {
-    expect(para).toMatch(/Consulta indisponível não é ausência/);
-    const out = await run(async () => ({ listings: [], funnel: F({}) }) as PortfolioSearchResult);
-    expect(out["ok"]).toBe(true);
-    expect(Object.keys(out).some((k) => /handoff|encaminh/i.test(k))).toBe(false);
-  });
   it("a descrição da ferramenta cita o motivo e cabe no limite do gateway (1.024)", () => {
     expect(queryPortfolio.spec.description).toMatch(/motivo_sem_opcao/);
     expect(queryPortfolio.spec.description.length).toBeLessThanOrEqual(1024);
-  });
-  it("F12 reserva ativa preservada: o roteiro mantém a regra e a porta só lê", () => {
-    expect(prompt).toMatch(/sem mexer na reserva dele nem sugerir trocá-la/);
   });
 });
 

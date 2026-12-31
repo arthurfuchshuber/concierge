@@ -4,7 +4,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LlmMessage } from "@/lib/guest-ai/llm/contracts";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { buildDetectorMessages, parseDetectorOutput } from "../contracts";
 import { INCIDENT_READING_EVENT, rereadAfterReplyFailure, runIncidentDetector } from "../detector.server";
 
@@ -298,11 +297,5 @@ describe("instruções", () => {
     expect(system()).toContain('"needsPerson":"risk|proven|not_yet (open)"');
     expect(system()).not.toContain("é sempre ocorrência grave");
     expect(system(true)).toContain("needsPerson nunca é not_yet");
-  });
-  it("a resposta tenta resolver antes de mandar ao reparo; risco segue na hora", () => {
-    const sys = buildSystemPrompt("airbnb");
-    expect(sys).toContain("resolva primeiro na conversa com o que se sabe do imóvel e do aparelho");
-    expect(sys).toContain("Diante de perigo imediato claramente comunicado, priorize a proteção das pessoas e a contenção do dano");
-    expect(sys).toContain("(answer_and_handoff, urgência high)");
   });
 });

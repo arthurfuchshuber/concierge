@@ -185,36 +185,14 @@ describe("M7.5.36 · roteiro: princípio geral, sem lista de assuntos", () => {
   const web = (p: string) => p.slice(p.indexOf("Busca na web (search_web)"), p.indexOf("Busca na web (search_web)") + 900);
   for (const surface of surfaces)
     for (const phase of phases)
-      it(`${surface}/${phase}: princípio geral e busca por decisão própria, com limites`, () => {
-        const p = buildSystemPrompt(surface, undefined, { phase });
-        expect(p).toContain("Investigar antes de transferir: use as fontes e as ferramentas antes de envolver uma pessoa");
-        expect(p).toContain("pare quando a investigação deixar de agregar valor");
-        expect(p).toContain("Conduza até onde sua autoridade permite");
-        expect(p).toContain("Em risco físico ou à saúde, priorize a contenção e a intervenção humana imediata");
-        expect(p).toContain("Fatos internos do imóvel (ctx:cuidado_da_casa) orientam seu raciocínio: não os conte ao hóspede nem os trate como prova da causa");
-        expect(p).toContain("Busca na web (search_web): pesquise por decisão própria");
-        expect(p).toContain("diferencie evidência, indício e confirmação");
-        expect(p).toContain("Não use a internet para substituir fontes internas de autoridade sobre imóvel e reserva, nem para ultrapassar permissões ou decisões reservadas a pessoas");
-        // M7.5.36 2A: a frase que mandava seguir "sem afirmar que pesquisou" saiu; o limite da confirmação é dito com naturalidade
-        expect(p).not.toContain("sem afirmar que pesquisou");
-        expect(p).toContain("Busca sem resultados, que falhou ou foi recusada não prova nada, nem que o fato não existe nem que nada mudou");
-        expect(p).toContain("busque de novo (atualizar): a fala anterior é histórico, não evidência");
-        expect(p).not.toContain("Tempo real (search_web)");
-      });
   it("nenhum tema do corpus (nem trânsito, maré, praia, trilha) aparece nos trechos de investigação e de busca", () => {
-    const p = buildSystemPrompt("airbnb", undefined, { phase: "in_stay" });
+    const p = buildSystemPrompt("airbnb", { phase: "in_stay" });
     for (const trecho of [general(p), web(p), searchWeb.spec.description]) {
       for (const theme of [...THEMES, "trânsito", "maré", "praia", "trilha", "energia"]) expect(trecho.toLowerCase()).not.toContain(theme);
     }
   });
-  it("o item (a) de problemas só trata como urgente o perigo claramente comunicado; o resto segue o princípio", () => {
-    const p = buildSystemPrompt("airbnb", undefined, { phase: "in_stay" });
-    expect(p).toContain("(a) Diante de perigo imediato claramente comunicado, priorize a proteção das pessoas e a contenção do dano pelo meio mais seguro, sem expor o hóspede a riscos ou atribuir a ele tarefas técnicas. Acione a equipe imediatamente, com urgência alta (answer_and_handoff, urgência high).");
-    expect(p).toContain("Quando não houver perigo claramente identificado, investigue antes de transferir.");
-    expect(p).not.toContain("falta de água ou energia): contenção");
-  });
   it("a autoridade não cresce: senha, dinheiro e regional seguem nas regras que já existiam", () => {
-    const p = buildSystemPrompt("airbnb", undefined, { phase: "in_stay" });
+    const p = buildSystemPrompt("airbnb", { phase: "in_stay" });
     expect(p).toContain("Você nunca recebe senhas");
     expect(p).toMatch(/Nunca diga que fez, registrou, liberou ou confirmou algo/);
   });

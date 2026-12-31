@@ -7,7 +7,7 @@ import { alterationRequestNote } from "@/lib/channex-platform-events";
 describe("text_third_person_host", () => {
   it("existe como bloqueio de texto e tem instrução de nova tentativa", () => {
     expect(TEXT_BLOCKS).toContain("text_third_person_host");
-    expect(buildSystemPrompt("airbnb", undefined, { retryNote: "text_third_person_host" })).toMatch(/referenciou o anfitrião ou proprietário em terceira pessoa/);
+    expect(buildSystemPrompt("airbnb", { retryNote: "text_third_person_host" })).toMatch(/referenciou o anfitrião ou proprietário em terceira pessoa/);
   });
 
   it.each([

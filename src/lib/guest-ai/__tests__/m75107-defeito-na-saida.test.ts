@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import { evaluateDeferredMaintenance, type DeferredMaintenanceInput } from "@/lib/guest-ai/ops/deferred-maintenance";
 import { runDeferredMaintenance, type DeferredMaintenanceRunInput, type DeferredMaintenanceTrace } from "@/lib/guest-ai/ops/executor.server";
 import { writeDeferredMaintenanceTask } from "@/lib/guest-ai-maintenance-task.server";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
 
 const TEXT = "Já saímos. As pilhas do controle estão fracas";
@@ -126,9 +125,4 @@ describe("rastro do desfecho", () => {
     );
     expect(r).toEqual({ status: "written", result: { ok: true, status: "created" } });
   });
-});
-
-it("o roteiro diz o que fazer com quem está saindo, e chega a quem já saiu", () => {
-  const p = buildSystemPrompt("airbnb", undefined, { phase: "post_checkout" });
-  expect(p).toContain("De quem está saindo ou já saiu, agradeça o aviso sem perguntar preferência e declare deferredMaintenance; o que compromete a próxima estadia ou traz risco vai à equipe.");
 });

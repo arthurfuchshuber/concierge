@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { fetchPropertyOccupancy } from "@/lib/guest-ai/data/property-calendar.server";
 import { issue } from "@/lib/guest-ai/trust";
-import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import type { InquiryDetails, ValidatedTurn } from "@/lib/guest-ai/types";
 import { loadInquiryDetails, readInquiry, parseInquiryPayload, threadIdFromSession } from "@/lib/guest-ai-inquiry/store.server";
@@ -141,12 +140,6 @@ describe("fatos do compositor", () => {
   });
   it("sem a consulta: nenhum fato ctx:consulta_*", () => {
     expect(compose(null)).not.toContain("ctx:consulta_");
-  });
-  it("o prompt do sistema manda usar os fatos da consulta e não fala de repasse", () => {
-    const s = buildSystemPrompt("airbnb");
-    expect(s).toContain("ctx:consulta_periodo");
-    expect(s).toContain("ctx:consulta_hospedes");
-    expect(s).not.toContain("ctx:consulta_valor");
   });
 });
 
