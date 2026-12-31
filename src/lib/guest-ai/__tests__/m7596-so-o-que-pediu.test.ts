@@ -16,7 +16,7 @@ describe("M7.5.96", () => {
       expect(p.split("Só o que foi pedido, com poucas palavras")).toHaveLength(2);
       expect(p).toMatch(/o que a pessoa conta para situar o pedido servem para você chegar à resposta: não se repetem, confirmam nem comentam/);
       expect(p).toMatch(/salvo quando sem ele ela correria risco ou decidiria errado/);
-      expect(p).toMatch(/Em recomendações, cabe ser mais proativa/);
+      expect(p).toMatch(/apresente poucas opções alinhadas ao que ela procura/);
     }
   });
 
@@ -39,7 +39,7 @@ describe("M7.5.96", () => {
     const p = buildSystemPrompt("airbnb", undefined, { phase: "inquiry" });
     expect(p).toMatch(/várias perguntas na mesma mensagem pedem uma frase curta para cada/);
     expect(p).toMatch(/um argumento real, ligado ao que ela contou, vale mais que uma lista/);
-    expect(p).toMatch(/Pedido de desconto, sem encaminhar: tarifa dinâmica, já ajustada ao período, e só o que mais pesa/);
+    expect(p).toMatch(/Pedido de desconto, sem encaminhar, em poucas frases: a tarifa é dinâmica e já ajustada ao período; quando ajudar a decidir, um único argumento, o que mais pesa/);
     expect(p).toMatch(/sem deixar pergunta sem resposta/);
   });
 

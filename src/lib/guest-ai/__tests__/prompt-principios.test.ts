@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-31.1");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-30.1");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-31.2");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-31.1");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -109,7 +109,7 @@ describe("Pilar 3 · comercial, preços e calendário", () => {
     );
   });
   it("valores: total na simulação do anúncio, nunca calculado, nunca repasse; desconto com benefícios reais e equipe", () => {
-    has(/simulação de datas direto no anúncio/, /nunca cite repasse ao anfitrião/, /diaria_media_real/, /Pedido de desconto, sem encaminhar: tarifa dinâmica/, /Encaminhe só se a pessoa insistir em tratar valores com o proprietário/);
+    has(/simulação de datas direto no anúncio/, /nunca cite repasse ao anfitrião/, /diaria_media_real/, /Pedido de desconto, sem encaminhar, em poucas frases: a tarifa é dinâmica/, /Encaminhe só se a pessoa insistir em tratar valores com o proprietário/);
   });
   it("extensão consultiva só com sinal do hóspede, noite livre, uma vez", () => {
     has(/Extensão consultiva, sem insistência/, /uma única vez na conversa, incluir essa diária na reserva dele/, /estadia\.prorrogacao_livre/);
@@ -205,7 +205,7 @@ describe("princípios de conversa", () => {
 describe("persona", () => {
   it("princípios com id estável e sem frase pronta", () => {
     const ids = personaPrinciples().map((p) => p.id);
-    for (const id of ["boutique_host", "solution_first", "no_reflex_apology", "investigative_dialogue", "no_support_catchphrases", "calendar_rigor", "discreet_closure", "proportional_reply", "short_by_default", "no_restating", "natural_references", "proportional_emotion", "no_wrap_up", "no_forced_enthusiasm", "match_register", "rules_unchanged_by_style"]) expect(ids).toContain(id);
+    for (const id of ["boutique_host", "solution_first", "no_reflex_apology", "investigative_dialogue", "no_support_catchphrases", "calendar_rigor", "discreet_closure", "clear_objective", "no_restating", "natural_references", "proportional_emotion", "no_wrap_up", "no_forced_enthusiasm", "match_register", "rules_unchanged_by_style"]) expect(ids).toContain(id);
     expect(GUEST_PERSONA.identity).toMatch(/ConciergeIA/);
     expect(renderPersona()).toMatch(/não são frases a reproduzir/);
   });
