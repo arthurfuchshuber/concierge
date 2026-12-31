@@ -34,8 +34,6 @@ import {
   type UnitEntryV7,
 } from "./unit-registry-v7";
 
-export const UNIT_REFS_V7_VERSION = "unit-refs-v7.2026-12-07.1";
-
 export const UNIT_V7_CODES = [
   "text_unit_unmarked",
   "text_unit_ref_unknown",
@@ -44,14 +42,6 @@ export const UNIT_V7_CODES = [
   "unit_answers_unknown",
   "unit_render_failed",
 ] as const;
-export type UnitV7Code = (typeof UNIT_V7_CODES)[number];
-/** Códigos que podem sair da v7 (os da Fase 1 vêm das barreiras B1/B3). */
-export const UNIT_V7_BLOCK_CODES: readonly string[] = [
-  ...UNIT_V7_CODES,
-  "text_unit_unverified",
-  "text_unit_not_offerable",
-  "text_unit_link_mismatch",
-];
 
 export interface UnitRefsHistoryEntry {
   ref: string;

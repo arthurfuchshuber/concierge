@@ -1,7 +1,7 @@
 /**
  * M7.5.54, etapa 2 — a equipe decide pelos botões e a IA segue conduzindo. Banco em memória com as travas reais: uma decisão
  * pendente por conversa, um só vencedor no toque e id de evento único. Modelos falsos; dados sintéticos. NÃO prova o que o
- * modelo escreve nem o comportamento em produção. Mutantes em tools/m7554b-mutantes.mjs.
+ * modelo escreve nem o comportamento em produção.
  */
 import { describe, expect, it, vi } from "vitest";
 import { cardValidity, decideHumanDecision, openHumanDecision, withdrawPendingDecision, type DecisionDb } from "@/lib/guest-ai-decision.server";

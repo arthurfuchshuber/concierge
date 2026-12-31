@@ -26,7 +26,3 @@ export function decryptToken(payload: string): string {
   const dec = Buffer.concat([d.update(Buffer.from(encB64, "base64")), d.final()]);
   return dec.toString("utf8");
 }
-
-export function normalizePhone(raw: string): string {
-  return raw.replace(/[^\d]/g, "");
-}

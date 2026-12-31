@@ -12,17 +12,6 @@ export const PRICE_BANDS = [
   { label: "50 imóveis ou mais", unit: 88, note: "15% de desconto" },
 ] as const;
 
-/** Tudo o que a assinatura inclui (plano único: todos os recursos). */
-export const INCLUDED_FEATURES = [
-  "Guias digitais ilimitados em português e inglês",
-  "Importação automática e conexão com o Airbnb",
-  "IA no chat do hóspede e base de conhecimento própria",
-  "Atendimento humano ao vivo, com equipe e permissões",
-  "Captação de hóspedes e validação de documentos",
-  "Operação: limpezas, Kanban, registros e calendário",
-  "Marca própria e integrações com outros sistemas",
-] as const;
-
 const brl = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/ /g, " ");
 

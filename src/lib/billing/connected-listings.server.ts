@@ -103,6 +103,3 @@ export async function loadConnectedListings(admin: any, ownerId: string): Promis
   unique.sort((a, b) => a.propertyName.localeCompare(b.propertyName, "pt-BR") || (a.kind === "primary" ? -1 : 1));
   return unique;
 }
-
-/** Nome novo, mesmo conteúdo: unidades gerenciadas (imóveis físicos + gêmeos). */
-export const loadManagedUnits = loadConnectedListings;

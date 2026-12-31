@@ -8,8 +8,7 @@ import { as, psql, startDb, stopDb } from "./harness";
  * M7.5.18 — lote de mensagens, fencing por `claim_epoch`, ponto sem retorno e outbox (oráculo A1–A23 do desenho,
  * parte de banco). Banco efêmero com a migration inteira (NÃO aplicada em produção); valores sintéticos.
  */
-// M7518_MIGRATION: usado só pelo executor de mutantes (tools/m7518-mutantes.mjs); sem ele vale a migration do repositório.
-const MIGRATION = readFileSync(process.env.M7518_MIGRATION ?? join(process.cwd(), "supabase/migrations/20261224010000_guest_ai_message_lots.sql"), "utf8");
+const MIGRATION = readFileSync(join(process.cwd(), "supabase/migrations/20261224010000_guest_ai_message_lots.sql"), "utf8");
 const CONV = "c0000000-0000-4000-8000-000000000001";
 const CONV2 = "c0000000-0000-4000-8000-000000000002";
 const PROP = "d0000000-0000-4000-8000-000000000001";

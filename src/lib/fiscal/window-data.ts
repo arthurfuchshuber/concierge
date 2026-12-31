@@ -2,11 +2,6 @@
 import { z } from "zod";
 import { onlyDigits } from "./setup";
 
-export const SPECIAL_REGIMES = [
-  "Nenhum (padrão)", "Ato cooperado (Sociedade cooperativa)", "Estimativa", "Microempresa municipal",
-  "Notário ou registrador", "Profissional autônomo", "Sociedade de profissionais",
-] as const;
-
 const pct = z.number().min(0).max(100).nullable().optional();
 const opt = (n: number) => z.string().trim().max(n).nullish().transform((v) => (v ? v : null));
 

@@ -1,6 +1,4 @@
 import type { ReactNode } from "react";
-import { Info } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 /**
@@ -35,58 +33,6 @@ export function Tag({ tone = "neutral", icon, className, children }: { tone?: To
       {icon}
       {children}
     </span>
-  );
-}
-
-/** Campo denso do DS: 36px, raio 5px, 13px, fio de `--input`, fundo transparente. */
-export const DENSE_INPUT =
-  "box-border h-9 w-full min-w-0 rounded-[5px] border border-[var(--input)] bg-transparent px-[11px] text-[13px] text-foreground outline-none placeholder:text-[var(--faint)] focus:border-foreground/40";
-
-/** Rótulo + controle + dica, como nos formulários densos dos mockups. */
-export function DenseField({
-  label,
-  required,
-  optional,
-  hint,
-  info,
-  right,
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  optional?: boolean;
-  hint?: string;
-  /** Explicação curta atrás de um (i) ao lado do rótulo (toque abre). */
-  info?: string;
-  /** Selo à direita do rótulo. */
-  right?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="min-w-0">
-      <div className="mb-1.5 flex min-h-[18px] items-center justify-between gap-2">
-        <label className="text-[12px] font-semibold text-muted-foreground">
-          {label}
-          {optional ? <span className="font-medium text-[var(--faint)]"> (Opcional)</span> : null}
-          {required ? <span className="text-destructive font-bold"> *</span> : null}
-        </label>
-        {info ? (
-          <Popover>
-            <PopoverTrigger asChild>
-              <button type="button" aria-label="Mais informações" className="ml-auto flex cursor-pointer text-[var(--faint)]">
-                <Info className="size-[13px]" strokeWidth={2} />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-[260px] max-w-[calc(100vw-32px)] p-3 text-[12px] leading-[1.45] text-muted-foreground">
-              {info}
-            </PopoverContent>
-          </Popover>
-        ) : null}
-        {right ? <span className="ml-auto">{right}</span> : null}
-      </div>
-      {children}
-      {hint ? <p className="mt-1.5 text-[11.5px] font-medium leading-[1.4] text-[var(--faint)]">{hint}</p> : null}
-    </div>
   );
 }
 

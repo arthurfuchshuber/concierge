@@ -93,16 +93,6 @@ function resolveCleaningProvider(
 }
 
 /**
- * Nome do prestador atribuído a esta limpeza (null = ainda "?"). Usado na
- * janela de limpezas para não repetir o nome quando quem concluiu é o próprio
- * prestador (07/11/2026).
- */
-export function useCleaningProviderName(propertyId: string, logId: string, reservationId: string | null) {
-  const board = useCleaningBoard();
-  return resolveCleaningProvider(board.data, propertyId, logId, reservationId).current?.name ?? null;
-}
-
-/**
  * Prestador de UMA limpeza para as janelas do Financeiro (mockup Fin-15, 18/11/2026): a lista completa de
  * prestadores da conta, quem está atribuído agora e a troca pontual (só esta limpeza). Escolher o padrão do
  * imóvel limpa a atribuição pontual, como no avatar.

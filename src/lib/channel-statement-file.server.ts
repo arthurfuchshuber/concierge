@@ -4,7 +4,7 @@
  * Todas as linhas do arquivo entram, inclusive transferência bancária e tipo desconhecido (`other`), e a linha original
  * fica inteira em `raw`. A soma das linhas (sem as transferências) por mês é o gráfico de Ganhos do Airbnb.
  */
-import { normalizeHeader, parseMoney, readTable } from "@/lib/airbnb-csv-payout-backfill.server";
+import { normalizeHeader, parseMoney, readTable } from "@/lib/csv-table.server";
 
 export const STATEMENT_ENTRY_TYPES = [
   "reservation",

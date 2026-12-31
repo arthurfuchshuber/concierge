@@ -614,16 +614,6 @@
   "destino": "fica",
   "motivo": "formato do endereço cadastrado (bloco ou torre); não lê conversa"
  },
- "guest-ai/quality/reply-quality.ts#RULES": {
-  "palavras": 96,
-  "destino": "fica",
-  "motivo": "só relatório; não decide resposta"
- },
- "guest-ai/quality/reply-quality.ts#classifyHandoff": {
-  "palavras": 53,
-  "destino": "fica",
-  "motivo": "só relatório; não decide resposta"
- },
  "guest-ai/same-place.ts#PERSONAL": {
   "palavras": 3,
   "destino": "fica",

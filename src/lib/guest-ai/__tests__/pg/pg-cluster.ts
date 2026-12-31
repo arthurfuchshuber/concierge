@@ -7,8 +7,7 @@
  * (registrado no relatório; a evidência do gate só é gravada quando a suíte roda de verdade).
  */
 import { execFileSync, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, chmodSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -137,5 +136,3 @@ export function startCluster(
     },
   };
 }
-
-export const sha256File = (p: string): string => createHash("sha256").update(readFileSync(p)).digest("hex");

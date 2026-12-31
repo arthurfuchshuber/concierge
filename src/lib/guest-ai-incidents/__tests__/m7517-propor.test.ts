@@ -1,4 +1,4 @@
-/** M7.5.17 · etapa B — na dúvida a IA propõe e uma pessoa confirma; mutantes em tools/m7517b-mutantes.mjs. */
+/** M7.5.17 · etapa B — na dúvida a IA propõe e uma pessoa confirma. */
 import { describe, expect, it } from "vitest";
 import { concludeCase, listOpenCases } from "../closure.server";
 import { CLOSURE_PROPOSALS_ON, declineProposal } from "../closure-proposal.server";

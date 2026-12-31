@@ -78,7 +78,3 @@ export function pickReservation(
   const past = byPhone.sort((a, b) => b.checkout_date.localeCompare(a.checkout_date));
   return { row: past[0]!, by: "telefone" };
 }
-
-export function askCodeText(): string {
-  return "Olá! Não localizei sua reserva por este número de WhatsApp. Pode me enviar o código da sua reserva (ex.: HMXXXXXXXX, do Airbnb)? Assim já sigo com o seu atendimento.";
-}

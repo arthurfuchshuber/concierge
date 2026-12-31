@@ -399,20 +399,6 @@ export function FilterScreenHeader({
   );
 }
 
-/** "Limpar" à direita de um cabeçalho interno. */
-export function FilterHeaderClear({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="text-xs font-medium text-foreground/60 transition-colors hover:text-foreground disabled:pointer-events-none disabled:text-foreground/30"
-    >
-      Limpar
-    </button>
-  );
-}
-
 /** Opção de escolha ÚNICA (Categoria, Agrupar, Período em lista): check rosa + bolinha opcional. */
 export function FilterOptionRow({
   label,

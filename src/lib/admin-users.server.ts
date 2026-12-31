@@ -30,17 +30,6 @@ export async function listAllAuthUsers(): Promise<User[]> {
   return out;
 }
 
-/** Mapa id -> e-mail para os ids informados (sem limite de 200 usuários). */
-export async function authEmailsByIds(ids: string[]): Promise<Map<string, string | null>> {
-  const wanted = new Set(ids);
-  const map = new Map<string, string | null>();
-  if (!wanted.size) return map;
-  for (const u of await listAllAuthUsers()) {
-    if (wanted.has(u.id)) map.set(u.id, u.email ?? null);
-  }
-  return map;
-}
-
 /** Busca um usuário pelo e-mail, sem depender de uma única página. */
 export async function findAuthUserByEmail(email: string): Promise<User | null> {
   const target = email.trim().toLowerCase();

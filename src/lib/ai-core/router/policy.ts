@@ -23,7 +23,6 @@ export const ROUTER_ESCALATION_MODEL = MODEL_TITULAR;
 export const ESCALATE_SCORE = 4;
 /** Orçamento mínimo para o Astra começar uma chamada (rota inicial ou escalonamento). */
 export const ESCALATE_MIN_MS = 25_000;
-export const MAX_ESCALATIONS = 1;
 /** Contador preparado; a política v1 não volta ao Gemini dentro do turno. */
 export const MAX_RETURNS = 1;
 /** Contexto grande (tokens estimados). */
@@ -42,8 +41,6 @@ export const ROUTER_WEIGHTS = Object.freeze({
   falha_recuperavel: 1,
   falha_recuperavel_teto: 2,
 });
-
-export type Vendor = ModelSpec["vendor"];
 
 export type InitialReason =
   | "forte"
