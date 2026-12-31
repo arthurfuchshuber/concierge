@@ -364,6 +364,16 @@
   "destino": "muda",
   "motivo": "acusa oferta de noite ocupada por palavra; passa a valer a declaração da IA conferida no calendário (GUEST_AI_STAY_CLAIMS)"
  },
+ "guest-ai/compact-sheet.ts#DYNAMIC": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "nomes de campos técnicos do anúncio que não vão à ficha, não palavras da conversa"
+ },
+ "guest-ai/compact-sheet.ts#TECHNICAL_KEY": {
+  "palavras": 19,
+  "destino": "fica",
+  "motivo": "nomes de campos técnicos do anúncio que não vão à ficha, não palavras da conversa"
+ },
  "guest-ai/contingency.ts#LEGACY_CONTINGENCY_REASONS": {
   "palavras": 5,
   "destino": "fica",
