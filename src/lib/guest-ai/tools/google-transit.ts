@@ -7,7 +7,13 @@
  * - Sem linha na resposta ⇒ `sem_rota`; falha da consulta ⇒ `indisponivel`. Nada é completado por fora.
  */
 import { createTtlCache } from "@/lib/ttl-cache";
-import { anchoredDestination, formatDistance, formatDuration, validPoint, ROUTE_MAX_PLAUSIBLE_M } from "./google-routes";
+import {
+  anchoredDestination,
+  formatDistance,
+  formatDuration,
+  validPoint,
+  ROUTE_MAX_PLAUSIBLE_M,
+} from "./google-routes";
 import type { GuestTool, ToolResult } from "./contracts";
 
 export const TRANSIT_PATH = "/routes/directions/v2:computeRoutes";
@@ -30,7 +36,8 @@ const seconds = (v: unknown): number | null => {
   const m = typeof v === "string" ? /^(\d+(?:\.\d+)?)s$/.exec(v) : null;
   return m ? Math.round(Number(m[1])) : null;
 };
-const meters = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+const meters = (v: unknown): number =>
+  typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
 
 function fare(v: unknown): string | null {
   const f = v as { currencyCode?: unknown; units?: unknown; nanos?: unknown } | null | undefined;
@@ -44,7 +51,9 @@ function fare(v: unknown): string | null {
 export function parseTransit(json: unknown, now: number): Record<string, unknown> | null {
   const route = (json as { routes?: Raw[] } | null)?.routes?.[0];
   if (!route || meters(route["distanceMeters"]) > ROUTE_MAX_PLAUSIBLE_M) return null;
-  const steps: Raw[] = (Array.isArray(route["legs"]) ? route["legs"] : []).flatMap((l: Raw) => (Array.isArray(l?.["steps"]) ? l["steps"] : []));
+  const steps: Raw[] = (Array.isArray(route["legs"]) ? route["legs"] : []).flatMap((l: Raw) =>
+    Array.isArray(l?.["steps"]) ? l["steps"] : [],
+  );
   const trechos: Array<Record<string, unknown>> = [];
   let walkBefore = 0;
   let walkBetween = 0;
@@ -85,7 +94,8 @@ export function parseTransit(json: unknown, now: number): Record<string, unknown
     caminhada_nas_trocas: walk(walkBetween),
     caminhada_ate_o_destino: walk(walkPending),
     duracao_total: formatDuration(seconds(route["duration"])),
-    primeiro_embarque_em_min: firstDeparture === null ? null : Math.max(0, Math.round((firstDeparture - now) / 60_000)),
+    primeiro_embarque_em_min:
+      firstDeparture === null ? null : Math.max(0, Math.round((firstDeparture - now) / 60_000)),
     tarifa: fare(route["travelAdvisory"]?.["transitFare"]),
     observacao: "horários previstos pelo Google para sair agora; são estimativa",
   };
@@ -125,7 +135,9 @@ export const getTransitRoute: GuestTool<{ destination: string }> = {
     const hit = transitCache.get(ck);
     if (hit) return { ok: true, destino: args.destination, ...hit };
     const point = /^(-?\d+\.\d+),(-?\d+\.\d+)$/.exec(dest);
-    const latLng = (lat: number, lng: number) => ({ location: { latLng: { latitude: lat, longitude: lng } } });
+    const latLng = (lat: number, lng: number) => ({
+      location: { latLng: { latitude: lat, longitude: lng } },
+    });
     const res = await deps.http(TRANSIT_PATH, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Goog-FieldMask": TRANSIT_FIELD_MASK },
