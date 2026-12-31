@@ -21,10 +21,10 @@ describe("gentileza sem recitar regra", () => {
         expect(p).toMatch(/o que vale continua claro, sem prometer exceção/);
       }
   });
-  it("persona: gentil em todas as falas, firme na decisão e não no tom", () => {
+  it("persona: gentil em todas as falas e nos limites", () => {
     const g = (id: string) => personaPrinciples(GUEST_PERSONA).find((x) => x.id === id)!.guidance;
     expect(g("cordial_respectful")).toMatch(/Gentil em todas as falas/);
-    expect(g("firm_limits")).toMatch(/a firmeza está na decisão, nunca no tom/);
+    expect(g("firm_limits")).toMatch(/Põe limites com segurança e gentileza/);
   });
   it("o roteiro não dita mais o tom de regulamento", () => {
     const p = buildSystemPrompt("airbnb");

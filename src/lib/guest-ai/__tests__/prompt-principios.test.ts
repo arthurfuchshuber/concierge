@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-31.4");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-31.2");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-31.5");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-31.3");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -123,7 +123,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
       /sem prometer, negar, dar prazo nem garantir aviso/,
       /entrar depois ou sair antes não precisa de liberação, e isso só se diz a quem pergunta se pode/,
       /Com ctx:metodo_de_acesso autonomo, sem equipe nem encaminhamento/,
-      /Presencial ou nao_comprovado: diga que vai verificar internamente a possibilidade de receber nesse horário e marque handoff com urgência alta, team_relay e other_conditions/,
+      /Presencial ou nao_comprovado: marque handoff com urgência alta, team_relay e other_conditions, e diga o horário oficial e a orientação segura possível, sem anunciar verificação/,
     );
   });
   it("madrugada, véspera e previsões", () => {
@@ -143,7 +143,7 @@ describe("Pilar 6 · soberania da equipe", () => {
   it("chamado e decisão pendente limitam só o assunto; fala humana recente prevalece", () => {
     has(
       /limita só o próprio assunto, nunca a conversa/,
-      /você retorna a ele sobre esse ponto/,
+      /acolha em uma frase com o que é fato \(com encaminhamento\), sem anunciar retorno/,
       /Fala humana recente prevalece/,
       /Ao retomar depois da equipe, reconstrua o que o hóspede ainda espera de nós/,
     );
@@ -166,7 +166,7 @@ describe("princípios de conversa", () => {
       /nunca invente horários, distâncias, tempos de deslocamento \(o tempo vem da consulta de trajeto\), prazos, decisões, comodidades ou fatos sobre a equipe \(expediente, escala, motivo de uma demora\)/,
       /Comodidade, serviço ou instalação só se afirma se declarada, e também não se nega sem fonte/,
       /padrões técnicos locais/,
-      /abra pela resposta objetiva/,
+      /abra respondendo ao que foi perguntado/,
       /próximo passo só quando a pessoa está de fato executando, decidindo ou travada/,
       /Pergunte só o indispensável/,
       /Sem clichês de SAC, voz passiva burocrática, bordões, lamentos, culpa formal ou promessa de prazo/,
@@ -221,8 +221,8 @@ describe("persona", () => {
     // cada princípio novo está no grupo certo e sai no texto da persona
     bloco("transparent_ai_identity", "Caráter:");
     bloco("local_mastery", "Caráter:");
-    bloco("ai_not_an_excuse", "Firmeza:");
-    bloco("physical_vs_digital_role", "Firmeza:");
+    bloco("ai_not_an_excuse", "Limites:");
+    bloco("physical_vs_digital_role", "Limites:");
     bloco("sovereign_boutique_tone", "Expressão:");
     bloco("first_person_ownership", "Expressão:");
     bloco("unease_with_ai", "Adaptação:");

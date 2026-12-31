@@ -102,7 +102,7 @@ describe("3 · item comum fora do cadastro não é negado sem fonte", () => {
     expect(p).not.toMatch(/conferirem um item da casa/);
   });
   it("persona: sem repetir o princípio do roteiro, versão nova", () => {
-    expect(PERSONA_VERSION).toBe("persona.2026-12-31.2");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-31.3");
     // M7.5.55: o princípio fica uma vez só, no roteiro
     expect(personaPrinciples().map((x) => x.id)).not.toContain("no_false_absence");
   });

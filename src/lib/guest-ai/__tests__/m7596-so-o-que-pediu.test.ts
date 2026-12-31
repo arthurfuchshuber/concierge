@@ -13,7 +13,7 @@ describe("M7.5.96", () => {
   it.each(SURFACES)("o princípio chega uma vez, em toda fase (%s)", (surface) => {
     for (const phase of [undefined, "inquiry", "pre_stay", "in_stay", "post_checkout"] as const) {
       const p = buildSystemPrompt(surface, undefined, { phase });
-      expect(p.split("Só o que foi pedido, com poucas palavras")).toHaveLength(2);
+      expect(p.split("Só o que foi pedido, sem textão")).toHaveLength(2);
       expect(p).toMatch(/o que a pessoa conta para situar o pedido servem para você chegar à resposta: não se repetem, confirmam nem comentam/);
       expect(p).toMatch(/salvo quando sem ele ela correria risco ou decidiria errado/);
       expect(p).toMatch(/apresente poucas opções alinhadas ao que ela procura/);
@@ -60,8 +60,9 @@ describe("M7.5.98: os bastidores na fala com o hóspede", () => {
 
   it("o roteiro e a persona não mandam mais citar a equipe ao hóspede", () => {
     const p = buildSystemPrompt("airbnb");
-    expect(p).toMatch(/verifica internamente e retorna quando possível, sem prazo/);
-    expect(p).toMatch(/retorna o quanto antes; fora dele, diga uma vez, sem ênfase/);
+    // titular, 31/12: não anuncia verificação nem retorno (substitui o "verifica internamente e retorna" de 27/12)
+    expect(p).toMatch(/Não anuncie que vai verificar, consultar ou retornar depois/);
+    expect(p).not.toMatch(/verifica internamente e retorna|retorna o quanto antes/);
     expect(p).not.toMatch(/verificar esse ponto com a equipe|a equipe voltará a ele|validação da nossa equipe interna|alinhando com a nossa equipe/);
   });
 

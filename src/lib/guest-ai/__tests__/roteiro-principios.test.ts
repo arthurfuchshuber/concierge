@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSystemPrompt, principlesPromptEnabled } from "@/lib/guest-ai/system-prompt";
 import { HOUSE_RULES, PRINCIPLE_PROMPT_SECTIONS } from "@/lib/guest-ai/system-prompt-principles";
-import { AI_CORE_PRINCIPLES, PROBLEM_FIRST, PROBLEM_NEEDS_TEAM } from "@/lib/ai-principles";
+import { AI_CORE_PRINCIPLES, BOOKING_CONSULTIVE, PROBLEM_FIRST, PROBLEM_NEEDS_TEAM, SAY_ONCE, WARM_VOICE } from "@/lib/ai-principles";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 
 const repeatedSentences = (prompt: string) => {
@@ -77,6 +77,29 @@ describe("o problema de agora abre a resposta (31/12)", () => {
       const prompt = buildSystemPrompt("airbnb", undefined, { principles });
       expect(prompt.split(PROBLEM_FIRST)).toHaveLength(2);
       expect(prompt).not.toContain("vai ficar sem contato");
+    }
+  });
+});
+
+describe("falhas das primeiras respostas do roteiro por princípios (31/12)", () => {
+  // O modelo não roda aqui: o teste garante que cada falha observada continua coberta por um princípio no roteiro.
+  const prompt = buildSystemPrompt("airbnb", undefined, { principles: true });
+  it.each([
+    ["compromisso declarado sem o tipo correspondente", "commitments e commitmentKinds devem ter sempre o mesmo tamanho e a mesma ordem. Sem promessa de ação futura, ambos ficam vazios."],
+    ["aviso prometido sem pergunta à equipe", "Não anuncie que vai verificar, consultar ou retornar depois."],
+    ["desconhecimento dito como registro ou sistema", "Nunca transfira ao hóspede detalhes internos sobre registros, sistemas ou ferramentas."],
+    ["previsão do tempo que ninguém pediu", "Dado consultado que ninguém pediu só entra quando muda o que a pessoa precisa decidir ou fazer agora."],
+  ])("%s", (_falha, principio) => {
+    expect(prompt.split(principio)).toHaveLength(2);
+  });
+});
+
+describe("sem repetição, consultiva e calorosa, nos dois roteiros (31/12)", () => {
+  it("cada princípio entra uma vez e a frase antiga de convite sai", () => {
+    for (const principles of [false, true]) {
+      const prompt = buildSystemPrompt("airbnb", undefined, { principles, phase: "inquiry" });
+      for (const p of [SAY_ONCE, WARM_VOICE, BOOKING_CONSULTIVE]) expect(prompt.split(p)).toHaveLength(2);
+      expect(prompt).not.toMatch(/Convencer é responder|Convença respondendo/);
     }
   });
 });
