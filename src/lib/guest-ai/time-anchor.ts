@@ -5,6 +5,7 @@
  * Puro: o instante chega por parâmetro.
  */
 import { localDate } from "@/lib/guest-ai/calendar-occupancy";
+import { isBrazilTimeZone, upcomingHolidays } from "@/lib/national-holidays";
 
 const WEEKDAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"] as const;
 
@@ -49,7 +50,9 @@ export function timeAnchorFact(
   const saida = p.checkOutAt ? localDate(p.checkOutAt, p.timeZone) : (p.inquiryCheckout ?? null);
   const ateEntrada = daysBetween(anchor.localDate, entrada);
   const desdeSaida = daysBetween(saida, anchor.localDate);
+  const feriados = isBrazilTimeZone(p.timeZone) ? upcomingHolidays(anchor.localDate) : [];
   return {
+    ...(feriados.length ? { feriados_nacionais_proximos_14_dias: feriados } : {}),
     data_local: anchor.localDate,
     hora_local: anchor.localTime,
     dia_da_semana: anchor.weekday,
