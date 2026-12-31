@@ -49,6 +49,8 @@ describe("roteiro por princípios (E2)", () => {
       "não recebe texto algum",
       "diária de véspera",
       "uma única vez",
+      "Perigo ou emergência prevalecem",
+      "sem repetir a pergunta inteira",
     ])
       expect(p, rule).toContain(rule);
   });
