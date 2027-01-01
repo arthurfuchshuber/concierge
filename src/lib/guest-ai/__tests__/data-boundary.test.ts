@@ -170,6 +170,7 @@ describe("F0 · fronteira de dados (varredura estática do módulo guest-ai/)", 
       "tools/portfolio-search.ts",
       "tools/portfolio-unit.ts",
       "tools/registry.ts",
+      "tools/same-guest.ts",
       "tools/weather.ts",
       "tools/web-search.ts",
     ]);

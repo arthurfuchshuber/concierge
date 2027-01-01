@@ -41,6 +41,8 @@ export interface GuestToolContext {
   portfolio?: PortfolioPort | null;
   /** M7.5.126 · o que é público de qualquer acomodação da conta. Ausente ⇒ `consultar_imovel_portfolio` não é oferecida. */
   portfolioUnit?: ((q: { name: string; checkin: string | null; checkout: string | null }, signal: AbortSignal) => Promise<PortfolioUnitResult | null>) | null;
+  /** M7.5.126 · o que esta pessoa já conversou conosco em outras estadias. Ausente ⇒ a ferramenta não é oferecida. */
+  pastConversations?: ((signal: AbortSignal) => Promise<PastConversations | null>) | null;
   /** M7.5.127 · ponto de outra acomodação da conta pelo nome (fica no servidor). Ausente ⇒ o destino é só texto. */
   ownPlace?: ((destination: string, signal: AbortSignal) => Promise<{ lat: number; lng: number } | "sem_ponto" | null>) | null;
   /** M7.5.82 · porta de leitura do anúncio de uma opção já oferecida. Ausente ⇒ `read_listing` não é oferecida. */
@@ -172,6 +174,11 @@ export type PortfolioUnitResult =
   | { status: "found"; unit: PortfolioUnitFacts }
   | { status: "current"; name: string }
   | { status: "choose"; names: string[] };
+
+/** M7.5.126 · conversas da mesma pessoa em outras estadias (identidade pela conta da plataforma). */
+export type PastConversations =
+  | { status: "sem_identidade" }
+  | { status: "found"; messages: Array<{ propertyName: string; who: "hospede" | "nos"; at: string; text: string }>; partial: boolean };
 
 /** Transporte HTTP injetável (produção: gateway do Google Maps; testes: falso, sem rede). */
 export type MapsHttp = (
