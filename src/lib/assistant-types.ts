@@ -257,7 +257,13 @@ export type PendingAction = {
   preview: ActionPreviewRow[];
   /** Identificador dado pelo servidor: liga, na trilha, a ação preparada à executada (M5.5). */
   actionId?: string;
+  /** Preparada depois de ler texto de terceiros (mensagens de hóspedes): espera o toque, sempre. */
+  requireTap?: boolean;
 };
+
+export function tapRequired(pending: PendingAction | null, readThirdPartyText: boolean): PendingAction | null {
+  return pending && readThirdPartyText ? { ...pending, requireTap: true } : pending;
+}
 
 /**
  * AÇÕES CRÍTICAS (decisão do titular, 03/12/2026): remoção de bloqueio na
@@ -273,7 +279,7 @@ export const CRITICAL_ACTION_KINDS: ReadonlySet<AssistantAction["kind"]> = new S
 
 /** `true` quando a ação exige o clique explícito no cartão, sempre. */
 export function requiresExplicitConfirmation(pending: PendingAction | null | undefined): boolean {
-  return !!pending && CRITICAL_ACTION_KINDS.has(pending.action.kind);
+  return !!pending && (pending.requireTap === true || CRITICAL_ACTION_KINDS.has(pending.action.kind));
 }
 
 /** De onde saiu a resposta — exibido abaixo da mensagem. */

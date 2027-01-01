@@ -216,3 +216,11 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 - Só com o cliente da própria pessoa: nada aqui amplia o que ela enxerga, e o valor não aparece em resultado, log nem erro.
 - Credencial continua vindo só da ferramenta própria, com as regras dela.
 - Ferramenta que prepara gravação recusa texto com a marca de trecho protegido (`masked-text.ts`): gravá-lo apagaria o original. A pessoa edita na tela.
+
+## Portfólio inteiro à vista (01/01/2027, decisão do titular)
+
+Decisão do titular (01/01/2027 15:44 UTC): "a IA precisa enxergar tudo sobre todos os imóveis do portfólio, incluindo mensagens trocadas".
+
+- `buscar_conversas_portfolio` e `ler_conversa_portfolio` devolvem o texto das conversas, só de imóveis do turno e com as duas condições da tela de Atendimento (`chat_view` e plano) provadas na conta de cada imóvel. Dúvida não mostra nada. Senha, código, documento, telefone e e-mail saem mascarados. `listar_conversas_aguardando` continua sem texto.
+- Texto de conversa é dado de terceiros. Turno que o leu não grava nada sem o toque da pessoa (`requireTap`) e não liga a confirmação automática.
+- `consultar_aprendizados_portfolio` e `distancia_entre_imoveis` usam o cliente da pessoa (RLS) e o recorte do turno.

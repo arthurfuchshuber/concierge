@@ -29,6 +29,7 @@ import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 import { byMonth, fetchListingEarnings, sumEarnings } from "@/lib/listing-earnings";
 import { buildMultiPropertyTools } from "./tools-multi-property.server";
+import { buildPortfolioSightTools } from "./tools-portfolio-sight.server";
 import { buildDisputeDossier } from "./dispute-dossier";
 import { COMPLEX_PROPERTY_COLUMNS } from "@/lib/guest-ai/data/projections";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
@@ -166,6 +167,7 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
   return [
     ...buildReadOnlyAssistantToolsRaw(ctx).map(withPiiRedaction),
     ...buildMultiPropertyTools(ctx).map(withPiiRedaction),
+    ...buildPortfolioSightTools(ctx).map(withPiiRedaction),
   ];
 }
 

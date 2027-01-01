@@ -25,11 +25,11 @@ const schema = (props: Record<string, unknown>, required: string[]) => ({
   required,
 });
 
-type Access = "sim" | "nao" | "sem_plano" | "nao_confirmado";
+export type Access = "sim" | "nao" | "sem_plano" | "nao_confirmado";
 
 // As MESMAS duas condições da tela de Atendimento (`runListHandoffConversations`): recurso do plano e `chat_view`.
 // Só a recusa lida vira "não"; qualquer dúvida é `nao_confirmado`, e sem prova nada é mostrado.
-async function chatAccess(ctx: AssistantToolContext, accountOwnerId: string): Promise<Access> {
+export async function chatAccess(ctx: AssistantToolContext, accountOwnerId: string): Promise<Access> {
   try {
     if (ctx.userId !== accountOwnerId) {
       const { data, error } = await (
@@ -59,7 +59,7 @@ async function chatAccess(ctx: AssistantToolContext, accountOwnerId: string): Pr
 
 const EMAIL = /[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+/g;
 // Motivo e nome são texto livre: CPF, telefone, e-mail, senha e código saem mascarados, e o corte é sinalizado.
-function safeText(text: string | null): { texto: string | null; protegido: boolean } {
+export function safeText(text: string | null): { texto: string | null; protegido: boolean } {
   if (!text) return { texto: null, protegido: false };
   const pii = redactPiiForModel(text).replace(EMAIL, "[e-mail oculto]");
   const scan = SECRET_SCRUBBER.scan(pii);
@@ -76,7 +76,7 @@ function safeValue(v: unknown): unknown {
 }
 
 // Horário já em Brasília (UTC-3, sem horário de verão), com o fuso escrito.
-function brasilia(iso: string | null): string | null {
+export function brasilia(iso: string | null): string | null {
   const ms = iso ? Date.parse(iso) : NaN;
   if (!Number.isFinite(ms)) return null;
   return `${new Date(ms - 3 * 3_600_000).toISOString().slice(0, 19)}-03:00`;

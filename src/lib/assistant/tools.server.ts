@@ -78,6 +78,8 @@ export type AssistantToolContext = {
    * de registros. Aqui basta saber que existe e o que é.
    */
   attachment?: AssistantAttachment | null;
+  /** Ligado quando o turno leu texto escrito por terceiros (mensagens de hóspedes): nada é gravado sem o toque. */
+  externalText?: { read: boolean };
 };
 
 /** JSON Schema estrito, como a Responses API exige. */
@@ -1340,6 +1342,12 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       ),
       execute: async (args) => {
         const ativa = args.ativa === true;
+        // mensagem de hóspede lida neste turno não pode desligar a confirmação
+        if (ativa && ctx.externalText?.read)
+          return toolError(
+            "regra_de_negocio",
+            "Nesta resposta foram lidas mensagens de hóspedes. Para dispensar a confirmação, a pessoa precisa pedir em uma mensagem nova.",
+          );
         const { error } = await db
           .from("profiles")
           .update({ assistant_auto_confirm: ativa })

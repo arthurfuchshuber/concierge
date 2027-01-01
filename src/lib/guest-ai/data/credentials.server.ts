@@ -485,14 +485,18 @@ export function conferenceUnavailable(where: "painel" | "ocorrencias"): null {
   return null;
 }
 
-export async function fetchTextCleaner(personDb: GuestAiDb, propertyIds: readonly string[]): Promise<TextCleaner | null> {
+export async function fetchTextCleaner(personDb: GuestAiDb, propertyIds: readonly string[], opts?: { complete: boolean }): Promise<TextCleaner | null> {
   const ids = [...new Set(propertyIds)];
   if (!ids.length) return null;
   try {
     const read = await readRegistered(personDb, ids, null);
     if (!read) return conferenceUnavailable("painel");
     // imóvel pedido que não voltou: confere com os encontrados e deixa o registro técnico
-    if (ids.some((id) => !read.ids.includes(id))) conferenceUnavailable("painel");
+    // quem pede conferência completa não aceita a parcial
+    if (ids.some((id) => !read.ids.includes(id))) {
+      conferenceUnavailable("painel");
+      if (opts?.complete) return null;
+    }
     const matcher = createRegisteredValueMatcher(read.valuesOf(read.ids), read.facts);
     return (text) => scrubRegistered(matcher, [text]).texts[0]!;
   } catch {
