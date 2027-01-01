@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { apiHandlers, uuidField } from "@/lib/public-api/handler.server";
-import { confirmStayStep } from "@/lib/public-api/write.server";
+import { confirmStayStep, stayEvidenceFields } from "@/lib/public-api/write.server";
 
 /** API v1: confirma o check-out do hóspede pela mesma rotina da tela. */
 export const Route = createFileRoute("/api/public/v1/reservations/$id/checkout")({
@@ -8,8 +8,8 @@ export const Route = createFileRoute("/api/public/v1/reservations/$id/checkout")
     handlers: apiHandlers({
       POST: {
         scope: "reservations:write",
-        run: async ({ db, caller, propertyIds, pathParams }) => ({
-          data: await confirmStayStep(db, caller, propertyIds, uuidField(pathParams["id"], "id"), "checkout"),
+        run: async ({ db, caller, propertyIds, pathParams, body }) => ({
+          data: await confirmStayStep(db, caller, propertyIds, uuidField(pathParams["id"], "id"), "checkout", stayEvidenceFields(body)),
         }),
       },
     }),

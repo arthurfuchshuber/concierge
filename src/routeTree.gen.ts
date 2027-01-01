@@ -93,6 +93,7 @@ import { Route as ApiPublicCronRefreshRecommendationsRouteImport } from './route
 import { Route as ApiPublicCronReindexSystemKnowledgeRouteImport } from './routes/api/public/cron.reindex-system-knowledge'
 import { Route as ApiPublicCronRetomadaPausaRouteImport } from './routes/api/public/cron.retomada-pausa'
 import { Route as ApiPublicIaTurnoRouteImport } from './routes/api/public/ia.turno'
+import { Route as ApiPublicV1SplatRouteImport } from './routes/api/public/v1.$'
 import { Route as ApiPublicV1ActionsRouteImport } from './routes/api/public/v1.actions'
 import { Route as ApiPublicV1ActivityRouteImport } from './routes/api/public/v1.activity'
 import { Route as ApiPublicV1BanksRouteImport } from './routes/api/public/v1.banks'
@@ -105,6 +106,7 @@ import { Route as ApiPublicV1ConversationsRouteImport } from './routes/api/publi
 import { Route as ApiPublicV1DocumentsRouteImport } from './routes/api/public/v1.documents'
 import { Route as ApiPublicV1FilesRouteImport } from './routes/api/public/v1.files'
 import { Route as ApiPublicV1IntegrationsRouteImport } from './routes/api/public/v1.integrations'
+import { Route as ApiPublicV1OpenapiDotjsonRouteImport } from './routes/api/public/v1.openapi[.]json'
 import { Route as ApiPublicV1OwnersRouteImport } from './routes/api/public/v1.owners'
 import { Route as ApiPublicV1PropertiesRouteImport } from './routes/api/public/v1.properties'
 import { Route as ApiPublicV1ProvidersRouteImport } from './routes/api/public/v1.providers'
@@ -617,6 +619,11 @@ const ApiPublicIaTurnoRoute = ApiPublicIaTurnoRouteImport.update({
   path: '/api/public/ia/turno',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1SplatRoute = ApiPublicV1SplatRouteImport.update({
+  id: '/api/public/v1/$',
+  path: '/api/public/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1ActionsRoute = ApiPublicV1ActionsRouteImport.update({
   id: '/api/public/v1/actions',
   path: '/api/public/v1/actions',
@@ -678,6 +685,12 @@ const ApiPublicV1IntegrationsRoute = ApiPublicV1IntegrationsRouteImport.update({
   path: '/api/public/v1/integrations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1OpenapiDotjsonRoute =
+  ApiPublicV1OpenapiDotjsonRouteImport.update({
+    id: '/api/public/v1/openapi.json',
+    path: '/api/public/v1/openapi.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1OwnersRoute = ApiPublicV1OwnersRouteImport.update({
   id: '/api/public/v1/owners',
   path: '/api/public/v1/owners',
@@ -1019,6 +1032,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/cron/retomada-pausa': typeof ApiPublicCronRetomadaPausaRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
   '/api/public/v1/activity': typeof ApiPublicV1ActivityRouteWithChildren
   '/api/public/v1/banks': typeof ApiPublicV1BanksRouteWithChildren
@@ -1031,6 +1045,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
   '/api/public/v1/files': typeof ApiPublicV1FilesRoute
   '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRouteWithChildren
+  '/api/public/v1/openapi.json': typeof ApiPublicV1OpenapiDotjsonRoute
   '/api/public/v1/owners': typeof ApiPublicV1OwnersRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
@@ -1159,6 +1174,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/cron/retomada-pausa': typeof ApiPublicCronRetomadaPausaRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
   '/api/public/v1/activity': typeof ApiPublicV1ActivityRouteWithChildren
   '/api/public/v1/banks': typeof ApiPublicV1BanksRouteWithChildren
@@ -1171,6 +1187,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
   '/api/public/v1/files': typeof ApiPublicV1FilesRoute
   '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRouteWithChildren
+  '/api/public/v1/openapi.json': typeof ApiPublicV1OpenapiDotjsonRoute
   '/api/public/v1/owners': typeof ApiPublicV1OwnersRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
@@ -1304,6 +1321,7 @@ export interface FileRoutesById {
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/cron/retomada-pausa': typeof ApiPublicCronRetomadaPausaRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
+  '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
   '/api/public/v1/activity': typeof ApiPublicV1ActivityRouteWithChildren
   '/api/public/v1/banks': typeof ApiPublicV1BanksRouteWithChildren
@@ -1316,6 +1334,7 @@ export interface FileRoutesById {
   '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
   '/api/public/v1/files': typeof ApiPublicV1FilesRoute
   '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRouteWithChildren
+  '/api/public/v1/openapi.json': typeof ApiPublicV1OpenapiDotjsonRoute
   '/api/public/v1/owners': typeof ApiPublicV1OwnersRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
@@ -1449,6 +1468,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/cron/retomada-pausa'
     | '/api/public/ia/turno'
+    | '/api/public/v1/$'
     | '/api/public/v1/actions'
     | '/api/public/v1/activity'
     | '/api/public/v1/banks'
@@ -1461,6 +1481,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/documents'
     | '/api/public/v1/files'
     | '/api/public/v1/integrations'
+    | '/api/public/v1/openapi.json'
     | '/api/public/v1/owners'
     | '/api/public/v1/properties'
     | '/api/public/v1/providers'
@@ -1589,6 +1610,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/cron/retomada-pausa'
     | '/api/public/ia/turno'
+    | '/api/public/v1/$'
     | '/api/public/v1/actions'
     | '/api/public/v1/activity'
     | '/api/public/v1/banks'
@@ -1601,6 +1623,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/documents'
     | '/api/public/v1/files'
     | '/api/public/v1/integrations'
+    | '/api/public/v1/openapi.json'
     | '/api/public/v1/owners'
     | '/api/public/v1/properties'
     | '/api/public/v1/providers'
@@ -1733,6 +1756,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/cron/retomada-pausa'
     | '/api/public/ia/turno'
+    | '/api/public/v1/$'
     | '/api/public/v1/actions'
     | '/api/public/v1/activity'
     | '/api/public/v1/banks'
@@ -1745,6 +1769,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/documents'
     | '/api/public/v1/files'
     | '/api/public/v1/integrations'
+    | '/api/public/v1/openapi.json'
     | '/api/public/v1/owners'
     | '/api/public/v1/properties'
     | '/api/public/v1/providers'
@@ -1851,6 +1876,7 @@ export interface RootRouteChildren {
   ApiPublicCronReindexSystemKnowledgeRoute: typeof ApiPublicCronReindexSystemKnowledgeRoute
   ApiPublicCronRetomadaPausaRoute: typeof ApiPublicCronRetomadaPausaRoute
   ApiPublicIaTurnoRoute: typeof ApiPublicIaTurnoRoute
+  ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
   ApiPublicV1ActionsRoute: typeof ApiPublicV1ActionsRouteWithChildren
   ApiPublicV1ActivityRoute: typeof ApiPublicV1ActivityRouteWithChildren
   ApiPublicV1BanksRoute: typeof ApiPublicV1BanksRouteWithChildren
@@ -1863,6 +1889,7 @@ export interface RootRouteChildren {
   ApiPublicV1DocumentsRoute: typeof ApiPublicV1DocumentsRouteWithChildren
   ApiPublicV1FilesRoute: typeof ApiPublicV1FilesRoute
   ApiPublicV1IntegrationsRoute: typeof ApiPublicV1IntegrationsRouteWithChildren
+  ApiPublicV1OpenapiDotjsonRoute: typeof ApiPublicV1OpenapiDotjsonRoute
   ApiPublicV1OwnersRoute: typeof ApiPublicV1OwnersRoute
   ApiPublicV1PropertiesRoute: typeof ApiPublicV1PropertiesRouteWithChildren
   ApiPublicV1ProvidersRoute: typeof ApiPublicV1ProvidersRoute
@@ -2476,6 +2503,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicIaTurnoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/$': {
+      id: '/api/public/v1/$'
+      path: '/api/public/v1/$'
+      fullPath: '/api/public/v1/$'
+      preLoaderRoute: typeof ApiPublicV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/actions': {
       id: '/api/public/v1/actions'
       path: '/api/public/v1/actions'
@@ -2558,6 +2592,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/v1/integrations'
       fullPath: '/api/public/v1/integrations'
       preLoaderRoute: typeof ApiPublicV1IntegrationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/openapi.json': {
+      id: '/api/public/v1/openapi.json'
+      path: '/api/public/v1/openapi.json'
+      fullPath: '/api/public/v1/openapi.json'
+      preLoaderRoute: typeof ApiPublicV1OpenapiDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/owners': {
@@ -3270,6 +3311,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicCronReindexSystemKnowledgeRoute,
   ApiPublicCronRetomadaPausaRoute: ApiPublicCronRetomadaPausaRoute,
   ApiPublicIaTurnoRoute: ApiPublicIaTurnoRoute,
+  ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,
   ApiPublicV1ActionsRoute: ApiPublicV1ActionsRouteWithChildren,
   ApiPublicV1ActivityRoute: ApiPublicV1ActivityRouteWithChildren,
   ApiPublicV1BanksRoute: ApiPublicV1BanksRouteWithChildren,
@@ -3282,6 +3324,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1DocumentsRoute: ApiPublicV1DocumentsRouteWithChildren,
   ApiPublicV1FilesRoute: ApiPublicV1FilesRoute,
   ApiPublicV1IntegrationsRoute: ApiPublicV1IntegrationsRouteWithChildren,
+  ApiPublicV1OpenapiDotjsonRoute: ApiPublicV1OpenapiDotjsonRoute,
   ApiPublicV1OwnersRoute: ApiPublicV1OwnersRoute,
   ApiPublicV1PropertiesRoute: ApiPublicV1PropertiesRouteWithChildren,
   ApiPublicV1ProvidersRoute: ApiPublicV1ProvidersRoute,
