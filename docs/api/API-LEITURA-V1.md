@@ -36,7 +36,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | qualquer chave | `GET /capabilities`, `GET /actions` (a lista); `POST /actions/{ação}` exige as permissões da própria ação |
 | `properties:read` | `GET /properties`, `GET /properties/{id}/fields`, `GET /owners` |
 | `calendar:read` | `GET /calendar`, `GET /blocks` |
-| `reservations:read` | `GET /reservations`, `GET /operations/board` (esta também pede `finance:read`) |
+| `reservations:read` | `GET /reservations`, `GET /reservations/{id}`, `GET /operations/board` (esta também pede `finance:read`) |
 | `cleanings:read` | `GET /cleanings`, `GET /providers` |
 | `tasks:read` | `GET /tasks` |
 | `banks:read` | `GET /banks`, `GET /banks/transactions` |
@@ -165,6 +165,10 @@ coanfitrião ainda não chegou, ela vem ESTIMADA, sempre marcada (`estimated: tr
 | `split_source` | De onde veio a divisão: `platform` (informada pelo Airbnb), `estimate` (estimada pelo sistema) ou `unknown` (sem divisão). |
 | `estimate_basis` | Só com `split_source: "estimate"`: `rule` (regra reconhecida na última divisão real do mesmo anúncio: `somente_limpeza`, `limpeza_mais_pct`, `pct_sem_limpeza`, `pct_com_limpeza`, `proporcional`; ou `sem_registro_100_anfitriao` quando o anúncio ainda não tem nenhuma divisão real, caso em que 100% vai para o anfitrião), `percent` e `base_reservation_id`. A divisão real substitui a estimativa assim que chega. |
 | `amounts_reconciled` | `true` quando a soma de `recipients[].amount` fecha com `net_payout_total`; `false` quando não fecha (aí o valor que não dá para comprovar vem `null`, sem forçar a conta); `null` sem divisão conhecida. |
+
+### GET /reservations/{id}
+Uma reserva pelo `id` da lista, em `data`, com os mesmos campos e a mesma regra de valores (`finance:read`). Bloqueio,
+reserva de imóvel fora da chave ou id inexistente respondem o mesmo `404`. Só leitura: a API não cria nem edita reservas.
 
 ### GET /cleanings
 Filtros: `from`, `to` (data da saída; padrão hoje + 14 dias; máximo 92 dias),

@@ -42,6 +42,7 @@ export const API_RESOURCES: readonly ApiResource[] = [
   { method: "PATCH", path: "/blocks/{id}", scope: "calendar:write", what: "Altera o período ou o motivo do bloqueio", params: "start, end, note" },
   { method: "DELETE", path: "/blocks/{id}", scope: "calendar:write", what: "Libera as datas do bloqueio", params: "nenhum" },
   { method: "GET", path: "/reservations", scope: "reservations:read", what: "Reservas, pelo check-in; valores futuros ainda não foram pagos. Para faturamento ou ganhos, use /statement/summary", params: "status, from, to, limit, offset, property_id" },
+  { method: "GET", path: "/reservations/{id}", scope: "reservations:read", what: "Uma reserva pelo id, com os mesmos campos da lista; valores só com Valores", params: "nenhum" },
   { method: "POST", path: "/reservations/{id}/checkin", scope: "reservations:write", what: "Confirma o check-in do hóspede", params: "method, confidence, evidence_note, evidence_url (opcionais)" },
   { method: "POST", path: "/reservations/{id}/checkout", scope: "reservations:write", what: "Confirma o check-out do hóspede", params: "method, confidence, evidence_note, evidence_url (opcionais)" },
   { method: "GET", path: "/cleanings", scope: "cleanings:read", what: "Limpezas", params: "from, to, status, property_id" },

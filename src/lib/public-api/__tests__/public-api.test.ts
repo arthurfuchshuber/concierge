@@ -94,7 +94,7 @@ import {
   projectPayout,
   projectReservation,
 } from "../projections";
-import { readBankTransactions, readBanks, readCalendar, readCleanings, readLedger, readOwners, readOwnersWithProperties, readPayoutSummary, readProperties, readPropertyFields, readProviders, readReservations, readTasks } from "../read.server";
+import { readBankTransactions, readBanks, readCalendar, readCleanings, readLedger, readOwners, readOwnersWithProperties, readPayoutSummary, readProperties, readPropertyFields, readProviders, readReservationById, readReservations, readTasks } from "../read.server";
 import { API_RESOURCES, resourcesFor, routeFileOf } from "../registry";
 import { API_SCOPES, normalizeScopes } from "../scopes";
 
@@ -361,6 +361,19 @@ describe("leituras", () => {
     const comValores = await readReservations(db, [P1], q, true, OWNER);
     expect(comValores.data[0]).toMatchObject({ financial: { total_amount: 900, net_payout_total: 700, currency: "BRL" } });
     expect(RESERVATION_COLUMNS).not.toMatch(/amount|net_total|raw_payload|ota_reservation/);
+  });
+
+  it("reserva por id: mesmo recorte da lista; bloqueio, outra conta e imóvel fora da chave dão 404", async () => {
+    const { db } = await seed(generateApiKey());
+    const q = { status: "all", from: null, to: null, limit: 100, offset: 0 } as const;
+    for (const finance of [false, true]) {
+      const lista = await readReservations(db, [P1, P2], q, finance, OWNER);
+      expect(await readReservationById(db, [P1, P2], "r1", finance, OWNER)).toEqual(lista.data.find((r) => r.id === "r1"));
+    }
+    const semValores = JSON.stringify(await readReservationById(db, [P1], "r1", false, OWNER));
+    for (const hidden of ["financial", "Souza", "+5545999990000", "m@x.com"]) expect(semValores).not.toContain(hidden);
+    for (const [props, id] of [[[P1, P2], "r2"], [[P1, P2], "r3"], [[P2], "r1"], [[], "r1"], [[P1], "nao-existe"]] as const)
+      await expect(readReservationById(db, [...props], id, false, OWNER)).rejects.toThrow("Reserva não encontrada.");
   });
 
   it("reservas: bloqueio manual não é reserva e a paginação avisa quando há mais", async () => {
