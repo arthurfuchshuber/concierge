@@ -69,6 +69,21 @@ describe("M7.5.126 conversas do mesmo hóspede", () => {
     for (let i = 0; i < 13; i += 1) all["property_reservations"]!.push({ id: `x${i}`, property_id: "p2", "guest_contacts->>ota_guest_id": "airbnb:1" });
     expect(await fetchSameGuestHistory(turn(), { db: db("airbnb:1", undefined, all) })).toMatchObject({ partial: true });
   });
+  it.each([
+    ["unidades", "properties", 300, (i: number) => ({ id: `u${i}`, owner_id: "conta", name: `Unidade ${i}` })],
+    ["conversas", "property_chat_conversations", 24, (i: number) => ({ id: `c${i}`, property_id: "p2", reservation_id: "r-antes" })],
+    ["mensagens", "property_chat_messages", 60, (i: number) => msg(`m${i}`, "antes", `Recado ${i}.`)],
+  ])("teto de %s batido é declarado como leitura incompleta", async (_n, table, cap, make) => {
+    const all = data("airbnb:1");
+    for (let i = 0; i <= cap; i += 1) all[table]!.push(make(i));
+    expect(await fetchSameGuestHistory(turn(), { db: db("airbnb:1", undefined, all) })).toMatchObject({ status: "found", partial: true });
+  });
+  it("a resposta pública que a nossa IA deu entra como nossa", async () => {
+    const all = data("airbnb:1");
+    all["property_chat_messages"]!.push(msg("7", "antes", "Pode usar o ventilador do quarto.", "ai"));
+    const r = await fetchSameGuestHistory(turn(), { db: db("airbnb:1", undefined, all) });
+    expect(r).toMatchObject({ messages: expect.arrayContaining([expect.objectContaining({ who: "nos", text: "Pode usar o ventilador do quarto." })]) });
+  });
   it("sem conferir as senhas, o texto não sai", async () => {
     expect(await read("airbnb:1", turn(), "property_playbook_entries")).toMatchObject({ messages: [] });
   });
