@@ -14,6 +14,11 @@ type Row = Record<string, unknown>;
 export const SURROUNDINGS_LIMITS = { days: 7, units: 300, conversations: 80, messages: 80, chars: 280 } as const;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const fold = (v: unknown) => str(v).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Cidade só vale com estado e país: há cidades de mesmo nome. Sem os três, não há alcance municipal. */
+const town = (r: Row) => {
+  const parts = [fold(r["city"]), fold(r["state"]), fold(r["country"])];
+  return parts.every(Boolean) ? parts.join("|") : null;
+};
 const point = (r: Row) => {
   const lat = r["lat"] == null ? NaN : Number(r["lat"]);
   const lng = r["lng"] == null ? NaN : Number(r["lng"]);
@@ -42,7 +47,7 @@ export async function fetchSurroundingsMessages(turn: ValidatedTurn, now: Date, 
       if (id === turn.propertyId || sameAddress.has(id)) distance.set(id, "condominio");
       else if (meters !== null && meters <= SURROUNDINGS_STREET_METERS) distance.set(id, "rua");
       else if (meters !== null && meters <= SURROUNDINGS_NEIGHBORHOOD_METERS) distance.set(id, "bairro");
-      else if (fold(self["city"]) && fold(p["city"]) === fold(self["city"])) distance.set(id, "cidade");
+      else if (town(self) && town(p) === town(self)) distance.set(id, "cidade");
     }
 
     const since = new Date(now.getTime() - SURROUNDINGS_LIMITS.days * 86_400_000).toISOString();

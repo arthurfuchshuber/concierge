@@ -67,7 +67,8 @@ export function reportsFromReading(json: unknown, messages: readonly Surrounding
         assunto: g.assunto,
         alcance: g.alcance,
         situacao,
-        origem: list.some((m) => m.who === "equipe") ? ("equipe" as const) : ("hospede" as const),
+        // uma fala da equipe junto de relatos não os confirma: "equipe" só quando tudo o que sustenta o item é dela
+        origem: list.every((m) => m.who === "equipe") ? ("equipe" as const) : ("hospede" as const),
         ultimo_em: last.slice(0, 16),
         conversas: new Set(list.map((m) => m.conversation)).size,
       };
