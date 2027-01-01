@@ -7,6 +7,7 @@ import { buildOfferedListingFacts } from "@/lib/guest-ai/offered-listing";
 import { normalizeLivingRows } from "@/lib/guest-ai/learning/learning";
 import type { PortfolioUnitFacts, PortfolioUnitResult } from "@/lib/guest-ai/tools/contracts";
 import { plainGuideTags } from "@/lib/guide-tags";
+import { faqAudience } from "@/lib/playbook-build";
 import { getGuestAiDb, type GuestAiDb } from "./client.server";
 import { fetchUnitCleaner } from "./credentials.server";
 import { LIVING_DOCUMENT_COLUMNS, PORTFOLIO_UNIT_COLUMNS, cols } from "./projections";
@@ -71,8 +72,9 @@ export async function fetchPortfolioUnit(
       clean,
       partial: (faqs.data as Row[]).length >= LIMITS.faqs || (fields.data as Row[]).length >= LIMITS.fields,
     });
-    // aprendizado aprovado passa pela mesma regra e pelo mesmo filtro; o de acesso e chegada é só de quem se hospeda lá
-    const learned = normalizeLivingRows(id, learnings.data as unknown[]).filter((l) => l.category !== "acesso_e_chegada");
+    // aprendizado aprovado passa pela mesma regra e pelo mesmo filtro. O de acesso e chegada é só de quem se hospeda lá, e a
+    // categoria não basta: a frase passa pela MESMA classificação de audiência do Dossiê (só o público sai)
+    const learned = normalizeLivingRows(id, learnings.data as unknown[]).filter((l) => l.category !== "acesso_e_chegada" && faqAudience(l.statement) === "P");
     const taught = buildOfferedListingFacts({ name: unit.title, url: "", address, facts: [], notes: learned.map((l) => l.statement), clean });
     const facts: PortfolioUnitFacts = {
       propertyId: id,

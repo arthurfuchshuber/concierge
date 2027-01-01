@@ -16,10 +16,11 @@ const data = (): Record<string, Row[]> => ({
   properties: [unit("aqui", "Studio 105"), unit("casa", "Casa Aconchegante", { lock_code: "Girassol77" }), unit("alheia", "Chalé de Fora", { owner_id: "outra" })],
   property_listing_raw_data: [{ property_id: "casa", facts: [{ key: "o_espaco", content: "Casa com quintal e churrasqueira.\nFicamos na Rua das Palmeiras, 120.\nA senha da porta é Girassol77." }] }],
   guest_ai_learning_entries: [
-    { id: "l1", property_id: "casa", category: "equipamentos", statement: "O portão da garagem é manual.", source: "team_instruction", evidence_refs: [], status: "approved", decided_at: "2026-12-01T00:00:00Z" },
+    { id: "l1", property_id: "casa", category: "equipamentos", statement: "A churrasqueira usa carvão.", source: "team_instruction", evidence_refs: [], status: "approved", decided_at: "2026-12-01T00:00:00Z" },
     { id: "l2", property_id: "casa", category: "acesso_e_chegada", statement: "A chave fica embaixo do vaso.", source: "team_instruction", evidence_refs: [], status: "approved", decided_at: "2026-12-01T00:00:00Z" },
+    { id: "l3", property_id: "casa", category: "equipamentos", statement: "A chave da lavanderia fica atrás do quadro.", source: "team_instruction", evidence_refs: [], status: "approved", decided_at: "2026-12-01T00:00:00Z" },
   ],
-  property_faqs: [],
+  property_faqs: [{ id: "f1", property_id: "casa", question: "Dica de chegada", answer: "A chave reserva está no cofre da varanda." }],
   property_playbook_entries: [],
   property_reservations: [{ id: "r", property_id: "casa", status: "confirmed", checkin_date: "2027-01-10", checkout_date: "2027-01-15", guest_name: "Fulano" }],
 });
@@ -51,9 +52,9 @@ const ask = (name: string, checkin: string | null = null, checkout: string | nul
 describe("M7.5.126 consultar qualquer acomodação", () => {
   it("responde o público dela, sem endereço, senha nem acesso", async () => {
     const r = await ask("casa aconchegante");
-    expect(r).toMatchObject({ status: "found", unit: { name: "Casa Aconchegante", checkinTime: "15:00", maxGuests: 6, amenities: ["Piscina"], learned: ["O portão da garagem é manual."], occupied: null } });
+    expect(r).toMatchObject({ status: "found", unit: { name: "Casa Aconchegante", checkinTime: "15:00", maxGuests: 6, amenities: ["Piscina"], learned: ["A churrasqueira usa carvão."], occupied: null } });
     const text = JSON.stringify(r);
-    for (const secret of ["Girassol77", "Palmeiras", "embaixo do vaso", "Fulano"]) expect(text).not.toContain(secret);
+    for (const secret of ["Girassol77", "Palmeiras", "embaixo do vaso", "atrás do quadro", "cofre da varanda", "Fulano"]) expect(text).not.toContain(secret);
     expect(text).toContain("churrasqueira");
   });
   it("ocupada no período: só o fato, sem quem nem até quando", async () => {
