@@ -61,6 +61,8 @@ export type ApiActionDef = {
   fixed?: Readonly<Record<string, string>>;
   /** A rotina descobre a conta pela pessoa: a API recusa titular que também é membro de outra conta. */
   soleAccount?: true;
+  /** Incluída pela auto-descoberta (`action-auto-discovery.server.ts`), sem linha no catálogo. */
+  auto?: true;
   /** Tamanho máximo do pedido quando ele leva um arquivo (áudio). */
   maxBodyBytes?: number;
 };
@@ -433,13 +435,16 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   A("testIntegration", "integrations/integrations", "write", "integrations:write", "Integrações", "Confere se uma integração está respondendo", { wide: true }),
   A("syncIntegration", "integrations/integrations", "write", "integrations:write", "Integrações", "Atualiza agora os dados de uma integração", { also: ["contracts:write", "stakeholders:write", "banks:write", "fiscal:write", "calendar:write"], wide: true }),
   A("listIntegrationRecords", "integrations/integrations", "read", "integrations:read", "Integrações", "Conteúdo integral recebido de cada integração. Sem entityType, devolve o catálogo de campos", { also: ["contracts:read", "stakeholders:read", "banks:read", "finance:read", "fiscal:read", "guests:read"], ids: { remoteId: "routine" }, wide: true }),
+  // ---- Liberadas em 01/01/2027 ----
+  A("reportTaskAsProvider", "tasks", "write", "tasks:write", "Pendências", "Relata a pendência como resolvida (aguarda aprovação) ou não resolvida, com o valor gasto", { also: ["finance:write"], ids: { taskId: "task" } }),
+  A("generateChecklist", "checklist", "read", "cleanings:read", "Limpezas", "Monta a lista de itens de um imóvel pelo tipo, hóspedes, quartos e banheiros", {}),
 ];
 
 export const actionByName = (name: string): ApiActionDef | undefined => API_ACTIONS.find((a) => a.name === name);
 
 /** O que uma chave com estas permissões pode acionar. */
-export function actionsFor(scopes: readonly string[], personalScopes: readonly string[] = []) {
-  return API_ACTIONS.map((a) => {
+export function actionsFor(scopes: readonly string[], personalScopes: readonly string[] = [], discovered: readonly ApiActionDef[] = []) {
+  return [...API_ACTIONS, ...discovered].map((a) => {
     const needed = [a.scope, ...(a.also ?? [])];
     const account = needed.every((s) => scopes.includes(s));
     // Ação que também vale para o que é da própria pessoa: liberada só com `scope: "pf"` quando falta o escopo da conta.
@@ -453,6 +458,7 @@ export function actionsFor(scopes: readonly string[], personalScopes: readonly s
       allowed: account || own,
       ...(own ? { personal_only: true } : {}),
       account_wide: a.wide === true,
+      ...(a.auto ? { automatic: true } : {}),
     };
   });
 }

@@ -10,6 +10,7 @@
 import { apiPersonId, hasPersonalScope, type ApiCaller, type ApiDb } from "./auth.server";
 import { ApiInputError, ApiNotFoundError, ApiRuleError, ApiScopeError, requireScope } from "./handler.server";
 import { actionByName, COMPANY_MANAGEMENT_ACTIONS, type ApiActionDef, type ProofKind, type StringProof } from "./actions";
+import { discoverAction, discoverActions, inspectAutoRequest } from "./action-auto-discovery.server";
 import { audit, guarded } from "./write.server";
 
 type Row = Record<string, unknown>;
@@ -17,6 +18,7 @@ type ScreenModule = Record<string, unknown>;
 
 /** Módulos das telas, carregados só quando a ação é chamada. Módulo novo no catálogo sem linha aqui quebra o teste. */
 export const ACTION_MODULES: Record<string, () => Promise<ScreenModule>> = {
+  checklist: () => import("@/lib/checklist.functions"),
   handoff: () => import("@/lib/handoff.functions"),
   stakeholders: () => import("@/lib/stakeholders.functions"),
   "stakeholder-links": () => import("@/lib/stakeholder-links.functions"),
@@ -297,9 +299,12 @@ function validationMessage(e: unknown): string {
   return msg && msg.length < 200 && !/[{}<>]/.test(msg) ? msg : "Pedido inválido para esta ação.";
 }
 
+/** Ações incluídas pela auto-descoberta, para `GET /actions` e `GET /capabilities`. */
+export const discoveredActions = () => discoverActions(ACTION_MODULES);
+
 export async function runAction(input: { db: ApiDb; caller: ApiCaller; propertyIds: string[]; name: string; body: Row }) {
   const { db, caller, name } = input;
-  const def = actionByName(name);
+  let def = actionByName(name) ?? (await discoverAction(name, ACTION_MODULES));
   if (!def) throw new ApiNotFoundError("Ação não encontrada. Veja GET /actions.");
   // Individual (Contas Bancárias PF, 29/12/2026): o pedido com `scope: "pf"` é da pessoa que criou a chave, não da
   // empresa. Vale o escopo individual, não valem as travas da conta, e a rotina roda em nome DESSA pessoa.
@@ -311,7 +316,8 @@ export async function runAction(input: { db: ApiDb; caller: ApiCaller; propertyI
   if (def.wide && !personal && caller.propertyIds !== null) throw new ApiRuleError(ACCOUNT_WIDE);
 
   // Da empresa: chave criada por alguém da equipe só altera integração da conta se a pessoa for sócia.
-  if (!personal && caller.memberUserId && COMPANY_MANAGEMENT_ACTIONS.has(name)) {
+  const companyOnly = COMPANY_MANAGEMENT_ACTIONS.has(name) || (def.auto === true && def.scope === "integrations:write");
+  if (!personal && caller.memberUserId && companyOnly) {
     const { isAccountPartner, COMPANY_MANAGER_ONLY_MESSAGE } = await import("@/lib/account-management.server");
     if (!(await isAccountPartner(caller.memberUserId, caller.ownerId))) throw new ApiRuleError(COMPANY_MANAGER_ONLY_MESSAGE);
   }
@@ -366,6 +372,16 @@ export async function runAction(input: { db: ApiDb; caller: ApiCaller; propertyI
   }
   // O alcance pessoal só existe nas ações declaradas `personal`: fora delas, a rotina nunca roda como "pf".
   if (!personal && (data as Row | undefined)?.["scope"] === "pf") throw new ApiInputError('O campo "scope" não aceita "pf" nesta ação.');
+
+  if (def.auto) {
+    const seen = inspectAutoRequest(data);
+    if (seen.unknown) throw new ApiInputError(`O campo "${seen.unknown}" não é aceito nesta ação pela API.`);
+    if (!seen.anchored) {
+      throw new ApiRuleError("Esta ação ainda não está disponível pela API sem indicar o registro (imóvel, reserva, pendência…) em que ela age.");
+    }
+    if (def.kind === "write" && seen.money) requireScope(caller, "finance:write");
+    def = { ...def, ids: seen.ids };
+  }
 
   const groups = new Map<ProofKind, Set<string>>();
   for (const { path, id } of collectIds(data)) {

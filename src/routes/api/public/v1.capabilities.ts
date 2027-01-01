@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { actionsFor } from "@/lib/public-api/actions";
+import { discoveredActions } from "@/lib/public-api/actions.server";
 import { apiHandlers } from "@/lib/public-api/handler.server";
 import { apiAccessFields, apiEditableFields } from "@/lib/public-api/property-fields";
 import { resourcesFor } from "@/lib/public-api/registry";
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/api/public/v1/capabilities")({
           resources: resourcesFor(caller.scopes, caller.personalScopes),
           actions: {
             how: "POST /actions/{action} roda a mesma rotina da tela, com os mesmos campos. GET /actions traz a lista.",
-            catalog: actionsFor(caller.scopes, caller.personalScopes),
+            catalog: actionsFor(caller.scopes, caller.personalScopes, await discoveredActions()),
           },
           property_fields: {
             how: "GET /properties/{id}/fields traz os campos de cada imóvel com o valor atual: Dossiê, taxas e regras do anúncio e linhas criadas à mão.",

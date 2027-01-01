@@ -2,8 +2,8 @@
  * COBERTURA DA API (17/12/2026, regra do titular: a API é dinâmica e elástica; o que a tela faz, a API faz).
  *
  * TODA rotina de tela do sistema (cada `createServerFn` fora dos módulos de IA de atendimento) tem de estar em um
- * destes lugares: no catálogo de ações (`actions.ts`), aqui com a rota própria que a cobre, ou aqui fora da API
- * com o motivo. Um teste lê o código e quebra com rotina nova sem classificação, ou com linha que sobrou de
+ * destes lugares (ou ser de um módulo que entra sozinho, ver `action-auto-discovery.server.ts`): no catálogo de ações (`actions.ts`), aqui com a rota própria que a cobre, ou aqui fora da API
+ * com o motivo. Um teste lê o código e quebra com rotina nova sem classificação e sem entrada automática, ou com linha que sobrou de
  * rotina que saiu. Então nada entra no sistema sem a decisão de como chega à API, e nada sai sem sair daqui.
  *
  * Motivos para ficar fora (lista fechada):
@@ -88,7 +88,6 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   transcribeAssistantAudio: "ai",
   translateMessage: "ai",
   // guest
-  generateChecklist: "guest",
   getCityNews: "guest",
   getDailyTip: "guest",
   getGuideCalendarAvailability: "guest",
@@ -224,7 +223,6 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   listMyPushSubscriptions: "session",
   recordClientEvent: "session",
   removeMyAvatar: "session",
-  reportTaskAsProvider: "session",
   requestEmailChange: "session",
   requestHandoffClaim: "session",
   revokeApiKey: "session",
