@@ -251,7 +251,7 @@ export async function classifyRegional(i: RegionalContext & { teamText: string }
       REGIONAL_SCOPE,
       "estado = ativa só quando a fala afirma que a situação é da região e está acontecendo.",
       "estado = encerrada só quando a fala afirma que uma das situações marcadas já terminou. Previsão, expectativa, silêncio ou mudança de assunto não encerram.",
-      "estado = predio quando a fala informa um fato de agora que vale para o prédio todo (área, equipamento ou serviço comum às unidades), inclusive que voltou ao normal. O que é de uma acomodação só não é do prédio. Nesse caso, o kind nomeia o assunto e o ai_text diz o fato como a equipe o afirmou, sem nomes, unidades, senhas, códigos nem telefones.",
+      "estado = predio quando o alcance que a fala declara é o prédio ou o conjunto das nossas acomodações e ela informa um fato de agora (área, equipamento, serviço ou fornecimento, como energia, água, internet, portão ou elevador): que há, que faltou ou que voltou. Quando quem fala responde pelo conjunto (nós, as nossas acomodações), o alcance é o conjunto. O que a fala diz só da acomodação desta conversa, ou de um item dela, não é do prédio, e o alcance nunca se amplia por dedução. Esse fato não encerra situação marcada da cidade. Nesse caso, o kind nomeia o assunto e o ai_text diz o fato como a equipe o afirmou, sem nomes, unidades, senhas, códigos nem telefones.",
       "Com estado = predio, responda também o campo contem_acesso: true se a fala traz ou descreve senha, código, chave ou outro meio de entrar, mesmo em palavras; false só quando não traz nenhum.",
     ];
     return await readRegional(i, system, `Fala da equipe: """${i.teamText.slice(0, 800)}"""`, deps.llm ?? defaultLlm, true);
