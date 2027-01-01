@@ -392,8 +392,8 @@ describe("Etapa 2.1B · D15–D17 — evidência do query_portfolio entregue ao 
     // procura a 1ª chamada cara o bastante para a final caber só sem os resultados (sem depender de preço fixo)
     let found: { r: ChainOutcome; g: TurnGenerator; seen: ProviderRequest[] } | null = null;
     // (o teto também varia: o prompt cresce com as regras e a janela de tokens que satisfaz a condição se desloca)
-    for (const ceiling of [0.085, 0.09, 0.095, 0.1, 0.105, 0.11, 0.115, 0.12])
-      for (let tokens = 20_000; tokens <= 120_000 && !found; tokens += 250) {
+    for (const ceiling of [0.16, 0.165, 0.17, 0.175, 0.18])
+      for (let tokens = 60_000; tokens <= 120_000 && !found; tokens += 250) {
         const { g, seen } = portfolioGenerator({
           askTools: true,
           firstInputTokens: tokens,
