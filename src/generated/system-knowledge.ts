@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2027-01-01T15:45:29.085Z";
+export const GENERATED_AT = "2027-01-01T15:57:57.338Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3856,6 +3856,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-listing.server.ts",
     "audience": [],
     "content_hash": "e52d34a9ee0ee336f434deb3d4343a33"
+  },
+  {
+    "doc_key": "rule:fetchOwnPlace",
+    "kind": "rule",
+    "title": "Regra — fetchOwnPlace",
+    "content": "M7.5.126: distância até OUTRA acomodação nossa pelo nome. As coordenadas ficam dentro do servidor: o modelo escreve o\nnome e recebe só a distância. Só imóveis ativos da conta do turno; nome ambíguo ou sem coordenadas nunca vai ao\ngeocodificador (inventaria uma distância).",
+    "source_path": "src/lib/guest-ai/data/property-origin.server.ts",
+    "audience": [],
+    "content_hash": "1e15401e3100287b443be4e85766b017"
   },
   {
     "doc_key": "rule:fetchPortfolioAlternatives",
@@ -13848,7 +13857,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:36978",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:37129",
     "kind": "rule",
     "title": "Regra em decision.ts",
     "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
@@ -14163,7 +14172,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8a2d73937308e4a2116d28a4da992a4a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:2755",
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:3000",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Páginas que a busca web DESTE turno devolveu, por domínio. `read_search_page` só abre o que está aqui: o modelo\nescolhe entre os resultados e nunca escreve um endereço. Ausente ⇒ a ferramenta não é oferecida.",
@@ -14172,7 +14181,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d9a3f23eddd2bc4d0cae2fd820daca31"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:3185",
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:3430",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Etapa 2.1B (Fase 1): escopo da EVIDÊNCIA de unidades — conta (tenant) do turno validado. Só carimba a\nevidência que o executor extrai do retorno de `query_portfolio`; nunca vai ao modelo nem a ferramenta\nalguma. Ausente ⇒ nenhuma evidência é produzida (o registro do turno fica sem unidades do portfólio).",
@@ -14181,7 +14190,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "593cf29e5fa407e313d23f7230cfb0b5"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:4366",
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:4611",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Etapa 2.1B · Fase 2: `properties.id` do item, só quando o retorno ENTREGUE trazia o handle carimbado pelo\nsistema (v7). Ausente/`null` ⇒ item só com o link (`rooms:<id>`, sem handle e sem papel na v7).",
@@ -14442,7 +14451,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12694",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12709",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -14451,7 +14460,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13827",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13842",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -14460,7 +14469,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14658",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14673",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -14469,7 +14478,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14964",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14979",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -14478,7 +14487,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15253",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15268",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -14487,7 +14496,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15798",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15813",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",

@@ -39,6 +39,8 @@ export interface GuestToolContext {
   privateTerms?: readonly string[];
   /** Porta do portfólio (imóveis da mesma conta). Ausente ⇒ `query_portfolio` não é oferecida. */
   portfolio?: PortfolioPort | null;
+  /** M7.5.127 · ponto de outra acomodação da conta pelo nome (fica no servidor). Ausente ⇒ o destino é só texto. */
+  ownPlace?: ((destination: string, signal: AbortSignal) => Promise<{ lat: number; lng: number } | "sem_ponto" | null>) | null;
   /** M7.5.82 · porta de leitura do anúncio de uma opção já oferecida. Ausente ⇒ `read_listing` não é oferecida. */
   offeredListing?:
     ((listingId: string, signal: AbortSignal) => Promise<OfferedListingFacts | null>) | null;
