@@ -200,7 +200,13 @@ export function buildLookupAssistantTools(
           }
           if (out.ok) return { ...out, imovel: row["name"] };
           if (out.erro === "sem_rota" && args.tipo === "transporte_publico")
-            return { ok: false, erro: "Nenhuma linha de transporte público encontrada para esse destino." };
+            return {
+              ok: false,
+              erro: "Nenhuma linha de transporte público encontrada para esse destino.",
+              codigo: "fora_do_alcance",
+              orientacao:
+                "O Google não trouxe dados de transporte público para este trajeto; isso não quer dizer que não haja ônibus. Diga a limitação. Linha, horário ou tarifa citados sem fonte precisam ser apresentados como a confirmar.",
+            };
           if (out.erro === "sem_rota")
             return {
               ok: false,

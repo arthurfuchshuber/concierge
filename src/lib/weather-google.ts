@@ -144,6 +144,8 @@ export function parseGoogleForecastDays(json: unknown): WeatherDay[] {
 // Lista vazia quer dizer só "nenhum aviso encontrado", nunca que o tempo está normal.
 export const ALERTS_TIMEOUT_MS = 2_500;
 export const ALERTS_MAX = 3;
+// teto por instrução (não pelo conjunto); o corte nunca parte frase nem palavra
+export const ALERT_INSTRUCTION_CHARS = 400;
 
 export type OfficialAlert = {
   titulo: string;
@@ -167,6 +169,16 @@ const clip = (v: unknown, max: number): string | null => {
   return typeof t === "string" && t.trim() ? t.replace(/\s+/g, " ").trim().slice(0, max) : null;
 };
 
+/** Instrução oficial longa: corta no último fim de frase; sem um, no fim da palavra. Marca com reticências. */
+function clipInstruction(v: unknown): string | null {
+  const t = clip(v, Number.MAX_SAFE_INTEGER);
+  if (t === null || t.length <= ALERT_INSTRUCTION_CHARS) return t;
+  const head = t.slice(0, ALERT_INSTRUCTION_CHARS);
+  const sentence = /^.*[.!?;](?=\s)/.exec(head)?.[0];
+  const word = head.slice(0, Math.max(head.lastIndexOf(" "), 0));
+  return `${sentence ?? (word || head)} …`;
+}
+
 /** Lê `publicAlerts:lookup`, sem os vencidos. `null` = resposta que não dá para ler (consulta não concluída). */
 export function parseGoogleAlerts(json: unknown, now: number): OfficialAlert[] | null {
   if (!json || typeof json !== "object" || Array.isArray(json)) return null;
@@ -182,7 +194,7 @@ export function parseGoogleAlerts(json: unknown, now: number): OfficialAlert[] |
     const fim = clip(a["expirationTime"], 40);
     if (fim && Date.parse(fim) <= now) continue;
     const instrucoes = (Array.isArray(a["instruction"]) ? (a["instruction"] as unknown[]) : [])
-      .map((i) => clip(i, 160))
+      .map((i) => clipInstruction(i))
       .filter((i): i is string => i !== null)
       .slice(0, 3);
     out.push({
@@ -200,7 +212,10 @@ export function parseGoogleAlerts(json: unknown, now: number): OfficialAlert[] |
   return out;
 }
 
-export function alertsFields(list: OfficialAlert[] | null): { alertas_status: AlertsStatus; alertas_oficiais: OfficialAlert[] } {
+export function alertsFields(list: OfficialAlert[] | null): {
+  alertas_status: AlertsStatus;
+  alertas_oficiais: OfficialAlert[];
+} {
   return {
     alertas_status: list === null ? "indisponivel" : list.length ? "com_alertas" : "sem_alertas",
     alertas_oficiais: list ?? [],

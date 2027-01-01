@@ -101,6 +101,10 @@ export function parseTransit(json: unknown, now: number): Record<string, unknown
   };
 }
 
+// Só para resposta sem linha; falha técnica segue como `indisponivel`, sem esta orientação.
+export const NO_TRANSIT_GUIDANCE =
+  "O mapa não trouxe linha para este trajeto: pode dar para ir a pé ou o Google não ter o transporte dali; não diga que não há ônibus. Se tiver a busca web, procure em fonte oficial do transporte do município, diga de onde veio (não é dado do Google) e não garanta além dela. Sem fonte confiável, diga a limitação e não invente linha, horário nem tarifa.";
+
 /** Cache curto: o horário é relativo ao momento da consulta. */
 export const transitCache = createTtlCache<Record<string, unknown>>(2 * 60_000);
 
@@ -152,7 +156,7 @@ export const getTransitRoute: GuestTool<{ destination: string }> = {
     });
     if (!res.ok) return { ok: false, erro: "indisponivel" };
     const out = parseTransit(await res.json(), Date.now());
-    if (!out) return { ok: false, erro: "sem_rota" };
+    if (!out) return { ok: false, erro: "sem_rota", orientacao: NO_TRANSIT_GUIDANCE };
     transitCache.set(ck, out);
     return { ok: true, destino: args.destination, ...out };
   },
