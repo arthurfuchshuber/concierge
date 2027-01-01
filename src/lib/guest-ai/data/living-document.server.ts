@@ -14,7 +14,7 @@ import { LIVING_DOCUMENT_MAX, normalizeLivingRows, type LivingDocumentLoad } fro
 import { GuestAiAbortedError, abortableDb, getGuestAiDb, throwIfAborted, type GuestAiDb } from "./client.server";
 import { BUILDING_FACT_COLUMNS, BUILDING_PROPERTY_COLUMNS, LIVING_DOCUMENT_COLUMNS, PROPERTY_CITY_COLUMNS, REGIONAL_SITUATION_COLUMNS, cols } from "./projections";
 import { cityKey } from "@/lib/city-key";
-import { BUILDING_FACT_EVENT, BUILDING_FACT_HOURS, BUILDING_FACT_MAX, buildingFactStatement, buildingFactsEnabled } from "@/lib/guest-ai/building-facts";
+import { BUILDING_FACT_EVENT, BUILDING_FACT_HOURS, BUILDING_FACT_MAX, BUILDING_FACT_OWN_SCOPE, buildingFactStatement, ownFactStatement, buildingFactsEnabled } from "@/lib/guest-ai/building-facts";
 import { buildingKey } from "@/lib/guest-ai/property-complex";
 import { isExternalRegional, regionalLivingStatement } from "@/lib/regional-situation";
 
@@ -97,7 +97,7 @@ async function buildingFacts(db: ReturnType<typeof abortableDb>, propertyId: str
   throwIfAborted(signal);
   const own = (self.data ?? null) as { owner_id?: string | null; city?: string | null; address?: string | null } | null;
   const key = own?.owner_id ? buildingKey(own.address, own.city) : null;
-  if (!own?.owner_id || !key) return [];
+  if (!own?.owner_id) return [];
   const res = await db
     .from("ai_system_events")
     .select(cols(BUILDING_FACT_COLUMNS))
@@ -107,23 +107,23 @@ async function buildingFacts(db: ReturnType<typeof abortableDb>, propertyId: str
     .order("created_at", { ascending: false })
     .limit(30);
   throwIfAborted(signal);
-  const events = (Array.isArray(res.data) ? res.data : []) as Array<{ id: string; property_id: string | null; metadata: { kind?: unknown; text?: unknown } | null; created_at: string }>;
+  const events = (Array.isArray(res.data) ? res.data : []) as Array<{ id: string; property_id: string | null; metadata: { kind?: unknown; text?: unknown; scope?: unknown } | null; created_at: string }>;
   const ids = [...new Set(events.flatMap((e) => (e.property_id ? [e.property_id] : [])))];
   if (!ids.length) return [];
   const props = await db.from("properties").select(cols(BUILDING_PROPERTY_COLUMNS)).in("id", ids);
   throwIfAborted(signal);
   const same = new Set(
     ((Array.isArray(props.data) ? props.data : []) as Array<{ id: string; owner_id: string; city: string | null; address: string | null }>)
-      .filter((u) => u.owner_id === own.owner_id && buildingKey(u.address, u.city) === key)
+      .filter((u) => u.owner_id === own.owner_id && !!key && buildingKey(u.address, u.city) === key)
       .map((u) => u.id),
   );
   return events
-    .filter((e) => e.property_id && same.has(e.property_id) && typeof e.metadata?.kind === "string" && typeof e.metadata.text === "string")
+    .filter((e) => e.property_id && (e.metadata?.scope === BUILDING_FACT_OWN_SCOPE ? e.property_id === propertyId : same.has(e.property_id)) && typeof e.metadata?.kind === "string" && typeof e.metadata.text === "string")
     .slice(0, BUILDING_FACT_MAX)
     .map((e) => ({
       id: `predio:${e.id}`,
       category: "vizinhanca" as const,
-      statement: buildingFactStatement({ kind: e.metadata!.kind as string, text: e.metadata!.text as string, at: e.created_at }, now),
+      statement: (e.metadata!.scope === BUILDING_FACT_OWN_SCOPE ? ownFactStatement : buildingFactStatement)({ kind: e.metadata!.kind as string, text: e.metadata!.text as string, at: e.created_at }, now),
       source: "team_instruction" as const,
       approvedAt: e.created_at,
     }));

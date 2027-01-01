@@ -107,3 +107,41 @@ describe("entrega às outras unidades", () => {
     expect(items[0]!.statement).toContain("Fato de v1.");
   });
 });
+
+describe("M7.5.129: o que a equipe informou sobre a própria acomodação chega às outras conversas dela", () => {
+  it("fala só sobre a casa é guardada com o alcance dela", async () => {
+    reads({ estado: "imovel", contem_acesso: false, kind: "energia elétrica", ai_text: "A acomodação está sem energia no momento." });
+    await team("Infelizmente estamos sem energia na residência.");
+    expect(state.writes).toEqual([]);
+    expect(state.events).toMatchObject([{ propertyId: "p1", metadata: { scope: "imovel" } }]);
+  });
+
+  it("só a própria acomodação recebe; a vizinha do mesmo endereço e a outra conta não; a busca pede só as últimas horas", async () => {
+    const { validateTurnScope } = await import("@/lib/guest-ai/data/scope.server");
+    const { IDS, makeDb } = await import("../guest-ai/__tests__/helpers/fixtures");
+    const turn = await validateTurnScope({ surface: "guide_chat", conversationId: IDS.conv1, messageId: IDS.msg1 }, { db: makeDb() });
+    const { fetchLivingDocument } = await import("@/lib/guest-ai/data/living-document.server");
+    const unit = (id: string, address: string, owner_id = "o1") => ({ id, owner_id, city: "Cidade Um", country: "BR", address });
+    const own = turn.propertyId;
+    const since: string[] = [];
+    const event = (id: string, property_id: string) => ({ id, property_id, created_at: new Date().toISOString(), metadata: { kind: "Energia", text: `Fato de ${id}.`, scope: "imovel" } });
+    const db = {
+      from(table: string) {
+        const q: Record<string, unknown> = {};
+        for (const m of ["select", "eq", "order", "limit", "lte", "in", "abortSignal"]) q[m] = () => q;
+        q["gte"] = (col: string, v: string) => (col === "created_at" && since.push(v), q);
+        q["maybeSingle"] = async () => ({ data: unit(own, "sem número"), error: null });
+        const data = table === "ai_system_events" ? [event("meu", own), event("vizinha", "v1")] : table === "properties" ? [unit(own, "sem número"), unit("v1", "sem número")] : [];
+        q["then"] = (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok);
+        return q;
+      },
+    };
+    const r = await fetchLivingDocument(turn, { db: db as never });
+    const items = r.status === "available" ? r.items : [];
+    expect(items.map((i) => i.id)).toEqual(["predio:meu"]);
+    expect(items[0]!.statement).toContain("sobre esta mesma acomodação");
+    expect(items[0]!.statement).toContain("não convide como se estivesse tudo normal");
+    const ages = since.map((v) => (Date.now() - Date.parse(v)) / 3_600_000);
+    expect(ages.some((h) => h > 5.9 && h < 6.1)).toBe(true);
+  });
+});
