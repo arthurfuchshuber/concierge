@@ -36,7 +36,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | qualquer chave | `GET /capabilities`, `GET /actions` (a lista); `POST /actions/{ação}` exige as permissões da própria ação |
 | `properties:read` | `GET /properties`, `GET /properties/{id}/fields`, `GET /owners` |
 | `calendar:read` | `GET /calendar`, `GET /blocks` |
-| `reservations:read` | `GET /reservations` |
+| `reservations:read` | `GET /reservations`, `GET /operations/board` (esta também pede `finance:read`) |
 | `cleanings:read` | `GET /cleanings`, `GET /providers` |
 | `tasks:read` | `GET /tasks` |
 | `banks:read` | `GET /banks`, `GET /banks/transactions` |
@@ -611,6 +611,23 @@ Regras que valem para toda ação:
 - Ações que mudam o modo de operação do Airbnb, unem anúncios gêmeos ou ligam a IA por anúncio seguem a regra da tela: só o administrador pode; para os demais respondem `422` com a frase da tela.
 - `reviewLearning` (aprovar, recusar ou desfazer um aprendizado), `consolidateDecisionFn` (guardar uma decisão como regra) e `instructAi` (instruir a IA numa conversa) seguem a mesma autorização da tela, com o titular da chave como autor. As duas últimas pedem também `chat:write`; `instructAi` pode enviar resposta ao hóspede.
 - `activateProperties` ativa imóveis prontos e passa a cobrar a unidade no cartão da conta: pede `account:write` + `finance:write`.
+
+### Ações incluídas automaticamente (01/01/2027)
+
+Rotina nova das telas, nos módulos de pendências, operação, limpezas, atendimento, imóvel, cadastros, financeiro,
+integrações e IA, passa a existir em `/actions` sem cadastro, marcada com `"automatic": true`. A permissão é a da
+área (leitura ou escrita). Como ninguém a revisou para a API, ela só roda quando: o pedido indica um registro que a
+API prove ser da conta (imóvel, reserva, pendência…); a chave alcança a conta inteira; não há identificador que a API
+não conheça. Mexer em valor pede `finance:write`. Fora disso a resposta é `400` ou `422` com o motivo.
+
+Também liberadas: `reportTaskAsProvider` (`tasks:write` + `finance:write`; `taskId`, `outcome`, `amountCents`,
+`note`) e `generateChecklist` (`cleanings:read`; lista de itens por tipo de imóvel, não é o checklist de uma limpeza).
+
+### Quadro do dia (`GET /operations/board`)
+
+Entradas e saídas como o painel mostra. Parâmetros: `kind` (`checkin` ou `checkout`; sem ele, os dois) e `range`
+(`today`, `tomorrow`, `7d`, `all`; padrão `today`). Resposta: `{ "range", "data": { "checkin": [], "checkout": [] } }`.
+Pede `reservations:read` + `finance:read` e não roda com chave restrita a alguns imóveis (`422`).
 
 ### Leitura completa de cada tela (18/12/2026)
 

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2027-01-01T02:07:55.448Z";
+export const GENERATED_AT = "2027-01-01T12:58:23.006Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4956,6 +4956,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fca93ce0bf7e532b36b0c772b2a9618"
   },
   {
+    "doc_key": "rule:inspectAutoRequest",
+    "kind": "rule",
+    "title": "Regra — inspectAutoRequest",
+    "content": "Confere o pedido já validado de uma ação automática. Devolve o que precisa ser provado (`ids`), se há um\nregistro que ancore o pedido na conta, se mexe em valor, e o primeiro campo que não dá para provar.",
+    "source_path": "src/lib/public-api/action-auto-discovery.server.ts",
+    "audience": [],
+    "content_hash": "52d566e767644a6af80b43b1f49913bd"
+  },
+  {
     "doc_key": "rule:instantKey",
     "kind": "rule",
     "title": "Regra — instantKey",
@@ -7044,6 +7053,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "502592939c4de6150cb035d4bd57b0f4"
   },
   {
+    "doc_key": "rule:parseReportTaskAsProvider",
+    "kind": "rule",
+    "title": "Regra — parseReportTaskAsProvider",
+    "content": "O PRESTADOR conclui pela janela dele. Nada fecha aqui: \"Resolvido\" deixa a pendência \"Aguardando\naprovação\" (o anfitrião aprova na janela financeira); \"Não consegui\" (motivo obrigatório) mantém a\npendência aberta no checklist do próximo checkout, com o motivo visível para o anfitrião.",
+    "source_path": "src/lib/tasks.functions.ts",
+    "audience": [],
+    "content_hash": "0f4fa9b76874f68dc68f4b331c0f1677"
+  },
+  {
     "doc_key": "rule:parseReservationRequestPayload",
     "kind": "rule",
     "title": "Regra — parseReservationRequestPayload",
@@ -8781,15 +8799,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "85aec23e2af5fe5cd7207777a82a4048"
   },
   {
-    "doc_key": "rule:reportTaskAsProvider",
-    "kind": "rule",
-    "title": "Regra — reportTaskAsProvider",
-    "content": "O PRESTADOR conclui pela janela dele. Nada fecha aqui: \"Resolvido\" deixa a pendência \"Aguardando\naprovação\" (o anfitrião aprova na janela financeira); \"Não consegui\" (motivo obrigatório) mantém a\npendência aberta no checklist do próximo checkout, com o motivo visível para o anfitrião.",
-    "source_path": "src/lib/tasks.functions.ts",
-    "audience": [],
-    "content_hash": "979d0f52828fde699ae6a668d950d51e"
-  },
-  {
     "doc_key": "rule:Req",
     "kind": "rule",
     "title": "Regra — Req",
@@ -9747,10 +9756,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:SCREEN_COVERAGE",
     "kind": "rule",
     "title": "Regra — SCREEN_COVERAGE",
-    "content": "COBERTURA DA API (17/12/2026, regra do titular: a API é dinâmica e elástica; o que a tela faz, a API faz).\n\nTODA rotina de tela do sistema (cada `createServerFn` fora dos módulos de IA de atendimento) tem de estar em um\ndestes lugares: no catálogo de ações (`actions.ts`), aqui com a rota própria que a cobre, ou aqui fora da API\ncom o motivo. Um teste lê o código e quebra com rotina nova sem classificação, ou com linha que sobrou de\nrotina que saiu. Então nada entra no sistema sem a decisão de como chega à API, e nada sai sem sair daqui.\n\nMotivos para ficar fora (lista fechada):\n - session: é da pessoa logada ou do aparelho dela (perfil, notificações, convites para si, chaves de API,\n jornada de entrada), não da conta;\n - guest: é do hóspede ou do visitante (guia público, cadastro no site);\n - platform: só o administrador da plataforma ConciergeIA usa;\n - interactive: precisa de uma tela do navegador (login de terceiro, cartão, certificado, segredo digitado);\n - ai: o Assistente do painel (conversa da própria pessoa, isolada pela sessão dela) e a tradução pública;\n - utility: busca de apoio sem dado da conta (CEP, mapas, Receita);\n - internal: lista de apoio de uma tela, cujo dado já sai por outro recurso da API;\n - pending:<assunto>: a conta edita pela tela e a API AINDA NÃO faz. É dívida, não decisão. Hoje: nenhuma.\nPuro e seguro para o navegador.",
+    "content": "COBERTURA DA API (17/12/2026, regra do titular: a API é dinâmica e elástica; o que a tela faz, a API faz).\n\nTODA rotina de tela do sistema (cada `createServerFn` fora dos módulos de IA de atendimento) tem de estar em um\ndestes lugares (ou ser de um módulo que entra sozinho, ver `action-auto-discovery.server.ts`): no catálogo de ações (`actions.ts`), aqui com a rota própria que a cobre, ou aqui fora da API\ncom o motivo. Um teste lê o código e quebra com rotina nova sem classificação e sem entrada automática, ou com linha que sobrou de\nrotina que saiu. Então nada entra no sistema sem a decisão de como chega à API, e nada sai sem sair daqui.\n\nMotivos para ficar fora (lista fechada):\n - session: é da pessoa logada ou do aparelho dela (perfil, notificações, convites para si, chaves de API,\n jornada de entrada), não da conta;\n - guest: é do hóspede ou do visitante (guia público, cadastro no site);\n - platform: só o administrador da plataforma ConciergeIA usa;\n - interactive: precisa de uma tela do navegador (login de terceiro, cartão, certificado, segredo digitado);\n - ai: o Assistente do painel (conversa da própria pessoa, isolada pela sessão dela) e a tradução pública;\n - utility: busca de apoio sem dado da conta (CEP, mapas, Receita);\n - internal: lista de apoio de uma tela, cujo dado já sai por outro recurso da API;\n - pending:<assunto>: a conta edita pela tela e a API AINDA NÃO faz. É dívida, não decisão. Hoje: nenhuma.\nPuro e seguro para o navegador.",
     "source_path": "src/lib/public-api/coverage.ts",
     "audience": [],
-    "content_hash": "f25031f8ca9f9eb2343c17077e983cf4"
+    "content_hash": "f77bd9c9959cab224e5cfedf06e39d94"
   },
   {
     "doc_key": "rule:ScreenshotTarget",
@@ -15927,6 +15936,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5725ee85cb4014d37c26e016480ccdd7"
   },
   {
+    "doc_key": "rule:src/lib/public-api/action-auto-discovery.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em action-auto-discovery.server.ts",
+    "content": "AUTO-DESCOBERTA DE AÇÕES (01/01/2027, diretriz do titular: recurso, ação ou edição nova das telas não pode\ndepender de cadastro manual para entrar na API).\n\nUma rotina NOVA entra sozinha quando o módulo dela está em `MODULE_CONVENTIONS` e ela segue o formato das telas\n(`<nome>`, `parse<Nome>` e `run<Nome>`), sem linha em `API_ACTIONS` nem em `SCREEN_COVERAGE`. A permissão vem do\nmódulo; o tipo (leitura/escrita) vem do nome.\n\nA rotina roda com o cliente de serviço, SEM a proteção de linha do banco, e ninguém leu o código dela para a API.\nPor isso a ação automática é fechada em tudo o que não dá para provar na própria chamada:\n - o pedido precisa trazer ao menos um registro que a API prove ser da conta (imóvel, reserva, pendência…): uma\n lista sem identificador poderia devolver dados de todas as contas;\n - identificador de nome desconhecido (`id`, `code`, `token`, `path`, `slug`…) é recusado;\n - chave restrita a alguns imóveis não alcança ação automática;\n - mexeu em valor, exige `finance:write`; leitura de área com valores exige `finance:read`.\nO que ficar de fora por essas travas ganha uma linha em `API_ACTIONS` (o motor diz o motivo na resposta).",
+    "source_path": "src/lib/public-api/action-auto-discovery.server.ts",
+    "audience": [],
+    "content_hash": "226727a15d30207f60faa285b07cb2c6"
+  },
+  {
     "doc_key": "rule:src/lib/public-api/actions.server.ts:0",
     "kind": "rule",
     "title": "Regra em actions.server.ts",
@@ -16260,7 +16278,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ed6b89b41faff137865671e57cb8069"
   },
   {
-    "doc_key": "rule:src/lib/tasks.functions.ts:27446",
+    "doc_key": "rule:src/lib/tasks.functions.ts:27822",
     "kind": "rule",
     "title": "Regra em tasks.functions.ts",
     "content": "RESPONSÁVEL PELA DESPESA (pedido explícito, 10/09/2026, renomeado de\n\"quem paga\" em 24/09/2026) — não é a mesma pergunta que \"quem resolveu\":\num dano pode ser consertado pelo prestador e cobrado do proprietário, ou\nabsorvido pela empresa. \"Hóspede\" (pedido explícito, 24/09/2026) também\npode ser o responsável — ex.: dano causado por ele.\n\n23/10/2026 (mockup 0k): o servidor agora IMPÕE as regras do seletor —\nproprietário = o dono do imóvel da pendência (não se escolhe outro),\nhóspede = o da reserva vinculada (sem reserva, não existe), anfitrião =\na própria conta, prestador = o único escolhido de uma lista.",
@@ -16269,7 +16287,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dd7c5944b5185be861772b4f779bd770"
   },
   {
-    "doc_key": "rule:src/lib/tasks.functions.ts:28221",
+    "doc_key": "rule:src/lib/tasks.functions.ts:28597",
     "kind": "rule",
     "title": "Regra em tasks.functions.ts",
     "content": "QUEM PAGOU DE FATO (pedido explícito, 24/09/2026) — pergunta nova,\nseparada do responsável: a empresa pode adiantar o pagamento e cobrar\ndepois do proprietário, por exemplo. `amountPaidCents` é o valor\nefetivamente pago, que pode ser menor que `amountSpentCents` (o \"Valor\nda Resolução\") em caso de pagamento parcial.",

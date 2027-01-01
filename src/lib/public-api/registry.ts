@@ -48,6 +48,7 @@ export const API_RESOURCES: readonly ApiResource[] = [
   { method: "POST", path: "/cleanings/complete", scope: "cleanings:write", what: "Conclui a limpeza ou marca que não será realizada", params: "reservation_id ou cleaning_id, cleaning_type, performed" },
   { method: "POST", path: "/cleanings/assign", scope: "cleanings:write", what: "Define ou retira o prestador da limpeza", params: "reservation_id ou cleaning_id, provider_id" },
   { method: "POST", path: "/cleanings/price", scope: "finance:write", what: "Ajusta o valor de uma limpeza específica", params: "reservation_id ou cleaning_id, price, reason" },
+  { method: "GET", path: "/operations/board", scope: "reservations:read", needs: "finance:read", what: "Quadro do dia: entradas e saídas com hóspede, horários e repasse; exige também Valores e vale para a conta inteira", params: "kind, range" },
   { method: "GET", path: "/providers", scope: "cleanings:read", what: "Prestadores da conta", params: "nenhum" },
   { method: "GET", path: "/tasks", scope: "tasks:read", what: "Pendências", params: "status, limit, offset, property_id" },
   { method: "POST", path: "/tasks", scope: "tasks:write", what: "Cria uma pendência", params: "property_id, title, description, category, priority, due_date" },

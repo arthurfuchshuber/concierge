@@ -75,6 +75,7 @@ const channels = vi.hoisted(() => ({ scope: null as Set<string> | null }));
 vi.mock("@/lib/airbnb-accounts.server", () => ({ accountChannelScope: async () => channels.scope }));
 
 import type { ApiCaller, ApiDb } from "../auth.server";
+import { MODULE_CONVENTIONS } from "../action-auto-discovery.server";
 import { API_ACTIONS, COMPANY_MANAGEMENT_ACTIONS, actionsFor } from "../actions";
 import { ACTION_MODULES, collectIds, kindOfPath, runAction, valuesAt } from "../actions.server";
 import { SCREEN_COVERAGE, pendingCoverage } from "../coverage";
@@ -163,12 +164,21 @@ describe("cobertura: o que a tela faz, a API faz (ou diz por que não)", () => {
   const screenFns = [...sources.values()].flatMap((code) => [...code.matchAll(/export const (\w+) = createServerFn/g)].map((m) => String(m[1])));
   const actionNames = API_ACTIONS.map((a) => a.name);
 
-  it("toda rotina de tela está classificada uma única vez, e nada sobra de rotina que saiu", () => {
+  /** Rotina que entra sozinha: módulo com convenção, com o validador e o corpo no formato das telas. */
+  const entersAlone = (name: string) =>
+    [...sources].some(([file, code]) => {
+      const module = file.slice(root.length + 1).replace(/\.functions\.ts$/, "");
+      const P = name.charAt(0).toUpperCase() + name.slice(1);
+      return module in MODULE_CONVENTIONS && code.includes(`export const ${name} = createServerFn`) && code.includes(`export const parse${P} =`) && code.includes(`export const run${P} = createServerOnlyFn`);
+    });
+
+  it("toda rotina de tela tem destino na API (catálogo, cobertura ou entrada automática), e nada sobra", () => {
     expect(new Set(screenFns).size).toBe(screenFns.length);
     const classified = [...actionNames, ...Object.keys(SCREEN_COVERAGE)];
     expect(new Set(classified).size, "rotina classificada duas vezes").toBe(classified.length);
-    // Elástico: rotina nova sem decisão de API, ou linha de rotina que não existe mais, quebra aqui.
-    expect([...classified].sort()).toEqual([...screenFns].sort());
+    // Sem linha de rotina que não existe mais, e sem rotina que não entra sozinha nem foi classificada.
+    expect(classified.filter((n) => !screenFns.includes(n))).toEqual([]);
+    expect(screenFns.filter((n) => !classified.includes(n) && !entersAlone(n))).toEqual([]);
   });
 
   it("os motivos são os da lista fechada e toda rota citada existe no registro", () => {
@@ -198,7 +208,7 @@ describe("cobertura: o que a tela faz, a API faz (ou diz por que não)", () => {
       expect(code, a.name).toContain(`export const ${a.name} = createServerFn`);
       expect(code, a.name).toContain(`export const run${P} = createServerOnlyFn(async (`);
       // A tela chama o mesmo corpo: não há regra copiada na API.
-      expect(code, a.name).toMatch(new RegExp(`=> run${P}\\((data|undefined), context\\)`));
+      expect(code, a.name).toMatch(new RegExp(`(=>|return) run${P}\\((data|undefined), context\\)`));
       expect(Object.keys(ACTION_MODULES), a.module).toContain(a.module);
       expect(API_SCOPES).toContain(a.scope);
       for (const s of a.also ?? []) expect(API_SCOPES).toContain(s);

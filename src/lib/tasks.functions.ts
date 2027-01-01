@@ -429,10 +429,14 @@ const ReportInput = z.object({
  * aprovação" (o anfitrião aprova na janela financeira); "Não consegui" (motivo obrigatório) mantém a
  * pendência aberta no checklist do próximo checkout, com o motivo visível para o anfitrião.
  */
+export const parseReportTaskAsProvider = (i: unknown) => ReportInput.parse(i);
 export const reportTaskAsProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ReportInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseReportTaskAsProvider)
+  .handler(async ({ data, context }) => runReportTaskAsProvider(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (01/01/2027) chamar a MESMA rotina da tela. */
+export const runReportTaskAsProvider = createServerOnlyFn(async (data: ReturnType<typeof parseReportTaskAsProvider>, context: ScreenContext) => {
     const db = context.supabase as unknown as AnyClient;
     const note = (data.note ?? "").trim() || null;
     if (data.outcome === "failed" && !note) throw new Error("Conte por que não deu para resolver.");
@@ -467,7 +471,7 @@ export const reportTaskAsProvider = createServerFn({ method: "POST" })
       .eq("id", data.taskId);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+});
 
 /** O ANFITRIÃO devolve ao prestador: o relato sai e a pendência volta a ficar só aberta. */
 export const parseReturnTaskToProvider = (i: unknown) => z.object({ taskId: z.string().uuid() }).parse(i);

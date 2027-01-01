@@ -133,6 +133,7 @@ import { Route as ApiPublicV1ContractsSyncRouteImport } from './routes/api/publi
 import { Route as ApiPublicV1DocumentsIdRouteImport } from './routes/api/public/v1.documents.$id'
 import { Route as ApiPublicV1FinanceEntriesRouteImport } from './routes/api/public/v1.finance.entries'
 import { Route as ApiPublicV1FinanceOwnersRouteImport } from './routes/api/public/v1.finance.owners'
+import { Route as ApiPublicV1OperationsBoardRouteImport } from './routes/api/public/v1.operations.board'
 import { Route as ApiPublicV1PayoutsSummaryRouteImport } from './routes/api/public/v1.payouts.summary'
 import { Route as ApiPublicV1StakeholdersIdRouteImport } from './routes/api/public/v1.stakeholders.$id'
 import { Route as ApiPublicV1StatementImportRouteImport } from './routes/api/public/v1.statement.import'
@@ -828,6 +829,12 @@ const ApiPublicV1FinanceOwnersRoute =
     path: '/api/public/v1/finance/owners',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1OperationsBoardRoute =
+  ApiPublicV1OperationsBoardRouteImport.update({
+    id: '/api/public/v1/operations/board',
+    path: '/api/public/v1/operations/board',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1PayoutsSummaryRoute =
   ApiPublicV1PayoutsSummaryRouteImport.update({
     id: '/api/public/v1/payouts/summary',
@@ -1054,6 +1061,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/documents/$id': typeof ApiPublicV1DocumentsIdRoute
   '/api/public/v1/finance/entries': typeof ApiPublicV1FinanceEntriesRouteWithChildren
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
+  '/api/public/v1/operations/board': typeof ApiPublicV1OperationsBoardRoute
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/statement/import': typeof ApiPublicV1StatementImportRoute
@@ -1193,6 +1201,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/documents/$id': typeof ApiPublicV1DocumentsIdRoute
   '/api/public/v1/finance/entries': typeof ApiPublicV1FinanceEntriesRouteWithChildren
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
+  '/api/public/v1/operations/board': typeof ApiPublicV1OperationsBoardRoute
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/statement/import': typeof ApiPublicV1StatementImportRoute
@@ -1337,6 +1346,7 @@ export interface FileRoutesById {
   '/api/public/v1/documents/$id': typeof ApiPublicV1DocumentsIdRoute
   '/api/public/v1/finance/entries': typeof ApiPublicV1FinanceEntriesRouteWithChildren
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
+  '/api/public/v1/operations/board': typeof ApiPublicV1OperationsBoardRoute
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/statement/import': typeof ApiPublicV1StatementImportRoute
@@ -1481,6 +1491,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/documents/$id'
     | '/api/public/v1/finance/entries'
     | '/api/public/v1/finance/owners'
+    | '/api/public/v1/operations/board'
     | '/api/public/v1/payouts/summary'
     | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/statement/import'
@@ -1620,6 +1631,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/documents/$id'
     | '/api/public/v1/finance/entries'
     | '/api/public/v1/finance/owners'
+    | '/api/public/v1/operations/board'
     | '/api/public/v1/payouts/summary'
     | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/statement/import'
@@ -1763,6 +1775,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/documents/$id'
     | '/api/public/v1/finance/entries'
     | '/api/public/v1/finance/owners'
+    | '/api/public/v1/operations/board'
     | '/api/public/v1/payouts/summary'
     | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/statement/import'
@@ -1868,6 +1881,7 @@ export interface RootRouteChildren {
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
   ApiPublicV1FinanceEntriesRoute: typeof ApiPublicV1FinanceEntriesRouteWithChildren
   ApiPublicV1FinanceOwnersRoute: typeof ApiPublicV1FinanceOwnersRoute
+  ApiPublicV1OperationsBoardRoute: typeof ApiPublicV1OperationsBoardRoute
   ApiPublicV1PayoutsSummaryRoute: typeof ApiPublicV1PayoutsSummaryRoute
   ApiPublicWebhooksFiscalConnectionIdSecretRoute: typeof ApiPublicWebhooksFiscalConnectionIdSecretRoute
 }
@@ -2742,6 +2756,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1FinanceOwnersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/operations/board': {
+      id: '/api/public/v1/operations/board'
+      path: '/api/public/v1/operations/board'
+      fullPath: '/api/public/v1/operations/board'
+      preLoaderRoute: typeof ApiPublicV1OperationsBoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/payouts/summary': {
       id: '/api/public/v1/payouts/summary'
       path: '/api/public/v1/payouts/summary'
@@ -3279,6 +3300,7 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
   ApiPublicV1FinanceEntriesRoute: ApiPublicV1FinanceEntriesRouteWithChildren,
   ApiPublicV1FinanceOwnersRoute: ApiPublicV1FinanceOwnersRoute,
+  ApiPublicV1OperationsBoardRoute: ApiPublicV1OperationsBoardRoute,
   ApiPublicV1PayoutsSummaryRoute: ApiPublicV1PayoutsSummaryRoute,
   ApiPublicWebhooksFiscalConnectionIdSecretRoute:
     ApiPublicWebhooksFiscalConnectionIdSecretRoute,
