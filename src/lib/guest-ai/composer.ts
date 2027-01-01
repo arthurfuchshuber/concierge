@@ -442,6 +442,18 @@ function buildContextData(
       origem: "operacao",
     });
   }
+  // M7.5.128: conversa do Airbnb SEM consulta, pedido ou reserva recebidos. A consulta chega antes da mensagem; a falta
+  // das três costuma ser a plataforma ainda concluindo uma reserva (pagamento ou documentos). É hipótese, nunca fato.
+  if (!g.stay && !g.inquiry && g.inquiryAbsent && g.phase === "inquiry") {
+    facts.push({
+      id: "ctx:reserva_em_processamento",
+      valor: {
+        hipotese: "a plataforma não enviou consulta, pedido nem reserva desta conversa: a reserva desta pessoa pode já ter sido feita e estar sendo concluída (pagamento ou verificação de documentos)",
+        certeza: "nenhuma; período, valor e número de hóspedes ainda não foram recebidos",
+      },
+      origem: "plataforma",
+    });
+  }
   // CONSULTA do Airbnb (15/11/2026): o hóspede já escolheu período e número de pessoas antes de escrever.
   if (g.inquiry) {
     const q = g.inquiry;
