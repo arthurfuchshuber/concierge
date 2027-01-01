@@ -178,9 +178,9 @@ fingir que já vale.
 4. **Chegada tardia com acesso autônomo (decisão do titular, 01/12/2026, Frente 1).** Com `ctx:metodo_de_acesso`
    autônomo, chegada depois do limite da janela NUNCA é encaminhada nem abre cartão (trava em `openHumanDecision`,
    código `autonomous_late_arrival`, e no texto, `text_late_arrival_relay`). A IA acolhe; se o hóspede não pediu
-   permissão antes, adverte com gentileza que a chegada fora da janela deveria ter sido combinada antes; e, de forma
-   preventiva, começa a orientá-lo sobre a chegada e o acesso autônomo, validando com calma se ele entendeu as
-   instruções. Credenciais seguem só pela D9 (Pilar 1). Presencial ou não comprovado ⇒ segue o 4.3.
+   permissão antes, adverte com gentileza que a chegada fora da janela deveria ter sido combinada antes, em resposta
+   curta. O endereço, o passo a passo e a credencial não vão junto: só quando a pessoa perguntar como entrar ou estiver
+   chegando (titular, 01/01/2027; substitui a orientação preventiva de 01/12/2026). Credenciais seguem só pela D9 (Pilar 1). Presencial ou não comprovado ⇒ segue o 4.3.
 5. **Alterações e cancelamento (decisão do titular, 01/12/2026, Frente 1).** Pedido real de alterar datas, hóspedes
    ou cancelar: a IA primeiro diz, pelos fatos (`ctx:cancelamento_sem_custo`, calendário), se o cancelamento ou a
    mudança de data ainda é possível, e só quando ainda pode ser explica o caminho no aplicativo da plataforma
