@@ -20,6 +20,7 @@ export function buildingFactStatement(f: { kind: string; text: string; at: strin
   return (
     `Informado pela equipe ${age} a outra conversa deste mesmo prédio: ${f.kind.trim()}. ${f.text.trim()} ` +
     "Vale para o prédio, não para o interior desta acomodação. Use só se for o assunto desta pessoa; sobre o mesmo ponto, o mais recente vale. " +
+    "Sobre este prédio, pesa mais que a situação da cidade; notícia ou marca anterior a este aviso não o desmente. " +
     "Nunca cite outros hóspedes ou unidades; se o relato desta pessoa não bater com isto, trate como caso dela."
   ).replace(/\s+/g, " ");
 }
