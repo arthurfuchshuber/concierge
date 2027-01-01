@@ -16,7 +16,8 @@ import {
   throwIfAborted,
   type GuestAiDb,
 } from "./client.server";
-import { PROPERTY_ORIGIN_COLUMNS, cols } from "./projections";
+import { OWN_PLACE_COLUMNS, PROPERTY_ORIGIN_COLUMNS, cols } from "./projections";
+import { publicPropertyTitle } from "./public-title";
 
 export interface PropertyOrigin {
   origin: { lat: number; lng: number } | null;
@@ -66,6 +67,45 @@ export async function fetchPropertyOrigin(
       region: str(p["state"], 80),
       country: str(p["country"], 60),
     };
+  } catch (e) {
+    if (e instanceof GuestAiAbortedError || deps.signal?.aborted) throw new GuestAiAbortedError();
+    return null;
+  }
+}
+
+/** Resultado da porta: ponto de uma acomodação nossa, nome que serve a mais de uma (ou sem ponto), ou nome que não é nosso. */
+export type OwnPlace = { lat: number; lng: number } | "sem_ponto" | null;
+
+const plainName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * M7.5.127: distância até OUTRA acomodação nossa pelo nome. As coordenadas ficam dentro do servidor: o modelo escreve o
+ * nome e recebe só a distância. Só imóveis ativos da conta do turno; nome ambíguo ou sem coordenadas nunca vai ao
+ * geocodificador (inventaria uma distância).
+ */
+export async function fetchOwnPlace(
+  turn: ValidatedTurn,
+  destination: string,
+  deps: { db?: GuestAiDb; signal?: AbortSignal } = {},
+): Promise<OwnPlace> {
+  assertIssued("turn", turn, "data_requires_validated_turn");
+  const wanted = plainName(destination);
+  if (!wanted) return null;
+  try {
+    const db = abortableDb(deps.db ?? (await getGuestAiDb()), deps.signal);
+    const res = await db.from("properties").select(cols(OWN_PLACE_COLUMNS)).eq("owner_id", turn.tenantId).is("archived_at", null).limit(300);
+    throwIfAborted(deps.signal);
+    // falha de leitura não derruba a distância até um lugar qualquer: o destino segue como texto, como antes
+    if (res.error || !Array.isArray(res.data)) return null;
+    const ours = (res.data as unknown as Array<Record<string, unknown>>)
+      .filter((r) => r["owner_id"] === turn.tenantId && !r["archived_at"])
+      .map((r) => ({ name: plainName(publicPropertyTitle(typeof r["name"] === "string" ? r["name"] : null) ?? ""), point: originFrom(r["lat"], r["lng"]) }))
+      .filter((r) => r.name);
+    const exact = ours.filter((r) => r.name === wanted);
+    // o nome encurtado ("Casa Aconchegante") só vale quando aponta para uma acomodação só
+    const found = exact.length ? exact : ours.filter((r) => wanted.length >= 8 && (` ${r.name} `.includes(` ${wanted} `) || ` ${wanted} `.includes(` ${r.name} `)));
+    if (!found.length) return null;
+    return found.length === 1 && found[0]!.point ? found[0]!.point : "sem_ponto";
   } catch (e) {
     if (e instanceof GuestAiAbortedError || deps.signal?.aborted) throw new GuestAiAbortedError();
     return null;

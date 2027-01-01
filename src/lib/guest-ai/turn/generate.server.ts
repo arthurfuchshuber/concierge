@@ -50,7 +50,7 @@ import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-ima
 import { fetchGuestProfile } from "@/lib/guest-ai/data/guest-profile.server";
 import { fetchCityEvents } from "@/lib/guest-ai/data/city-events.server";
 import { fetchLivingDocument } from "@/lib/guest-ai/data/living-document.server";
-import { fetchPropertyOrigin, type PropertyOrigin } from "@/lib/guest-ai/data/property-origin.server";
+import { fetchPropertyOrigin, type PropertyOrigin, fetchOwnPlace } from "@/lib/guest-ai/data/property-origin.server";
 import type { GuestToolContext, MapsHttp, PortfolioListing, PortfolioQuery } from "@/lib/guest-ai/tools/contracts";
 import { hasNewerGuestMessage } from "@/lib/guest-ai/data/newer-guest-message.server";
 import { formatForChannel } from "./channel-format";
@@ -1218,6 +1218,7 @@ export async function generateGuestAiTurn(
         today,
         privateTerms: guestPrivateTerms(turn.guestName),
         portfolio,
+        ownPlace: (destination: string, signal: AbortSignal) => fetchOwnPlace(turn, destination, { db: abortableDb(abortableDb(db, controller.signal), signal) }),
         offeredNow,
         searchPages: new Map<string, string>(),
         offeredListing: (id: string, signal: AbortSignal) => fetchOfferedListing(turn, id, { offeredNow: offeredNow.has(id) }, { db: abortableDb(abortableDb(db, controller.signal), signal) }),
