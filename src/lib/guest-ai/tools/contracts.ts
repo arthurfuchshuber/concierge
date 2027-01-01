@@ -40,7 +40,8 @@ export interface GuestToolContext {
   /** Porta do portfólio (imóveis da mesma conta). Ausente ⇒ `query_portfolio` não é oferecida. */
   portfolio?: PortfolioPort | null;
   /** M7.5.82 · porta de leitura do anúncio de uma opção já oferecida. Ausente ⇒ `read_listing` não é oferecida. */
-  offeredListing?: ((listingId: string, signal: AbortSignal) => Promise<OfferedListingFacts | null>) | null;
+  offeredListing?:
+    ((listingId: string, signal: AbortSignal) => Promise<OfferedListingFacts | null>) | null;
   /**
    * Páginas que a busca web DESTE turno devolveu, por domínio. `read_search_page` só abre o que está aqui: o modelo
    * escolhe entre os resultados e nunca escreve um endereço. Ausente ⇒ a ferramenta não é oferecida.
@@ -113,7 +114,10 @@ export interface PortfolioListing {
   /** Todas as comodidades disponíveis do anúncio (para filtrar o que a pessoa pediu); opcional. */
   allAmenities?: readonly string[];
   /** Outras unidades da conta no mesmo endereço e a natureza das áreas externas (03/12/2026); `null` = unidade única. */
-  complex?: { units: number; outdoorAreas: "compartilhada" | "privativa_declarada" | "multiplas_unidades" } | null;
+  complex?: {
+    units: number;
+    outdoorAreas: "compartilhada" | "privativa_declarada" | "multiplas_unidades";
+  } | null;
 }
 
 /**
@@ -126,7 +130,10 @@ export interface PortfolioSearchResult {
 }
 
 /** `null` = leitura falhou (a IA não nega alternativa por causa disso). Lista solta = porta sem funil (compatível). */
-export type PortfolioPort = (q: PortfolioQuery, signal: AbortSignal) => Promise<PortfolioSearchResult | PortfolioListing[] | null>;
+export type PortfolioPort = (
+  q: PortfolioQuery,
+  signal: AbortSignal,
+) => Promise<PortfolioSearchResult | PortfolioListing[] | null>;
 
 /** M7.5.82 · o que o anúncio de uma opção diz em público, já filtrado (sem acesso, endereço, preço nem contato). */
 export interface OfferedListingFacts {
@@ -159,8 +166,18 @@ export type ExternalHttp = (
   provider: ExternalProvider,
   path: string,
   /** `body` presente ⇒ POST com JSON (busca web); ausente ⇒ GET. */
-  init: { signal: AbortSignal; body?: string; /** M7.5.36B: ignora o cache desta consulta (a pessoa retomou o assunto). */ fresh?: boolean; /** Obrigatório em `google_search` (chamada a um modelo). */ cost?: AiCostContext },
-) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown>; /** Idade do resultado em ms; 0 ou ausente = buscado agora. */ ageMs?: number }>;
+  init: {
+    signal: AbortSignal;
+    body?: string;
+    /** M7.5.36B: ignora o cache desta consulta (a pessoa retomou o assunto). */ fresh?: boolean;
+    /** Obrigatório em `google_search` (chamada a um modelo). */ cost?: AiCostContext;
+  },
+) => Promise<{
+  ok: boolean;
+  status: number;
+  json: () => Promise<unknown>;
+  /** Idade do resultado em ms; 0 ou ausente = buscado agora. */ ageMs?: number;
+}>;
 
 /** Ferramentas cujo provedor está configurado no ambiente (sem segredo ⇒ não é oferecida). */
 export interface ToolAvailability {
@@ -182,7 +199,13 @@ export interface ToolExecDeps {
 /** Resultado de uma ferramenta: JSON serializável. `ok: false` traz só um código fixo. */
 export type ToolResult =
   | { ok: true; [k: string]: unknown }
-  | { ok: false; erro: ToolErrorCode; estado?: "falhou" | "recusada"; /** código fixo do motivo da recusa (nunca o texto recusado) */ motivo?: string };
+  | {
+      ok: false;
+      erro: ToolErrorCode;
+      estado?: "falhou" | "recusada";
+      /** código fixo do motivo da recusa (nunca o texto recusado) */ motivo?: string;
+      /** texto fixo nosso sobre o que fazer diante deste erro */ orientacao?: string;
+    };
 
 /**
  * M7.5.36 2A: o que a ferramenta entrega ao REGISTRO por fora do que vai ao modelo. O executor tira este campo do
@@ -228,7 +251,10 @@ export const WEB_SEARCH_EXTRA_RESERVE_MS = 24_000;
 export const WEB_SEARCH_MIN_WINDOW_MS = 6_000;
 /** Pura: o prazo restante (já sem a reserva da final) comporta a busca mais uma geração completa? */
 export function webSearchFitsTime(remainingAfterFinalReserveMs: number): boolean {
-  return Number.isFinite(remainingAfterFinalReserveMs) && remainingAfterFinalReserveMs - WEB_SEARCH_EXTRA_RESERVE_MS >= WEB_SEARCH_MIN_WINDOW_MS;
+  return (
+    Number.isFinite(remainingAfterFinalReserveMs) &&
+    remainingAfterFinalReserveMs - WEB_SEARCH_EXTRA_RESERVE_MS >= WEB_SEARCH_MIN_WINDOW_MS
+  );
 }
 /** Teto de chamadas da MESMA ferramenta num turno (custo de provedor previsível; excedente = `limite_atingido`). */
 export const TOOL_MAX_CALLS_PER_TURN = 3;
