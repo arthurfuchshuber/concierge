@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2027-01-01T15:16:01.542Z";
+export const GENERATED_AT = "2027-01-01T15:29:30.490Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3861,10 +3861,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:fetchPortfolioAlternatives",
     "kind": "rule",
     "title": "Regra — fetchPortfolioAlternatives",
-    "content": "PORTFÓLIO EM CAMADAS (16/11/2026, caso Tais; refeito em 26/11/2026, caso Izabela). Imóveis da MESMA conta, na MESMA\ncidade, ativos, com anúncio sincronizado, link oficial e regra de estadia conhecida (nunca sugestão cega):\n 1) camada \"mesmo_proprietario\": do mesmo proprietário do imóvel da conversa, primeiro;\n 2) camada \"outro_proprietario\": dos demais proprietários da conta, ordenados pela diária REAL mais parecida.\nEm cada imóvel vale o período exato; sem ele, o aproximado (entrada/saída até 2 dias, com noites em comum, ex.:\n27→01 vira 28→01). Grupo maior que a capacidade cadastrada não entra. Anúncios gêmeos são o mesmo imóvel (uma\nopção, um link). Até `PORTFOLIO_MAX_ALTERNATIVES` por camada. Erro de leitura ⇒ `null`.",
+    "content": "PORTFÓLIO EM CAMADAS (16/11/2026, caso Tais; refeito em 26/11/2026, caso Izabela). Imóveis da MESMA conta, na MESMA\ncidade, ativos, com anúncio sincronizado, link oficial e regra de estadia conhecida (nunca sugestão cega):\n 1) camada \"mesmo_proprietario\": do mesmo proprietário do imóvel da conversa, primeiro;\n 2) camada \"outro_proprietario\": dos demais proprietários da conta, ordenados pela diária REAL mais parecida.\nGARANTIA (M7.5.123, titular, 01/01/2027): se o proprietário da conversa tem o que atende o pedido no período exato (a\nprópria unidade ou outra dele), nenhum imóvel de outro proprietário sai daqui, nem se o hóspede recusar.\nEm cada imóvel vale o período exato; sem ele, o aproximado (entrada/saída até 2 dias, com noites em comum, ex.:\n27→01 vira 28→01). Grupo maior que a capacidade cadastrada não entra. Anúncios gêmeos são o mesmo imóvel (uma\nopção, um link). Até `PORTFOLIO_MAX_ALTERNATIVES` por camada. Erro de leitura ⇒ `null`.",
     "source_path": "src/lib/guest-ai/data/property-calendar.server.ts",
     "audience": [],
-    "content_hash": "019de3d811d3285af5cc38ff09cc6ae2"
+    "content_hash": "d22642746653173b2e253ea554eb2c1d"
   },
   {
     "doc_key": "rule:fetchPortfolioListings",
@@ -13014,10 +13014,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:13874",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
-    "content": "Camada da busca (26/11/2026, caso Izabela): primeiro os imóveis do MESMO proprietário; os de outros proprietários\nda mesma conta só entram na conversa se não houver opção do mesmo proprietário ou se o hóspede recusar.",
+    "content": "Camada da busca (26/11/2026, caso Izabela): primeiro os imóveis do MESMO proprietário; os de outros proprietários\nda mesma conta só são lidos se o proprietário da conversa não tiver o que atende o pedido (M7.5.123).",
     "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
     "audience": [],
-    "content_hash": "3370c7098e7b3d24057e900eda0e9151"
+    "content_hash": "b7a61969d57785d75a0bb6eea174e29e"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:1514",
@@ -13029,7 +13029,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fbe39ddf134209dd4e0b08bf593f1361"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22141",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22139",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "M7.5.20: datas da reserva CONFIRMADA vinculada ao turno (a própria linha excluída da ocupação). Só existe com a\nlinha confirmada lida neste imóvel e nas mesmas datas; reserva cancelada ou não lida ⇒ ausente.",
@@ -13038,7 +13038,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a44c383430ad7d3e41a6161a61b134d8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22953",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22951",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Período pedido que não cabe aqui: as janelas do MESMO tamanho mais próximas, reserváveis NESTE imóvel pelas regras\ndo anúncio (mínimo de noites, horizonte de reserva). Vazio = nenhuma em ±21 dias; ausente = não calculado.",
@@ -13047,7 +13047,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5669bde5f1593afc0812ba5149b38542"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24004",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24002",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "M7.5.7.2 (A2): com reserva ATIVA, o período novo que o hóspede citou (entrada e saída), avaliado pelas mesmas regras\nda consulta (noites livres sem contar a própria reserva, mínimo de noites, horizonte, calendário dinâmico).\nSimulação: não aprova nem confirma a alteração; quem decide é o anfitrião na plataforma.",
@@ -13056,7 +13056,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6e3c774e5e044c2666849afd6251bf1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24717",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24715",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Elegibilidade pela regra da casa (Pilar 4.5, mantido pelo titular em 17/12/2026: prazo de cancelamento sem custo\nencerrado = não dá para alterar). Separada da disponibilidade do calendário e posta pelo builder a partir do\n`ctx:cancelamento_sem_custo`; ausente = não conferida (tratada como desconhecida).",
@@ -13461,7 +13461,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ffb252cd3957a4517b164107ea4fe92"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:5345",
+    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:5574",
     "kind": "rule",
     "title": "Regra em property-calendar.server.ts",
     "content": "M7.5.6: o que a pessoa pediu além de datas e grupo (quartos, comodidade), filtrado ANTES da disponibilidade,\npara o funil ser cumulativo e o teto por camada não esconder a unidade que tem o pedido.",
@@ -13848,7 +13848,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:36777",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:36978",
     "kind": "rule",
     "title": "Regra em decision.ts",
     "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
@@ -16314,7 +16314,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "377f72173a08ca6643a4c4633feca575"
   },
   {
-    "doc_key": "rule:src/lib/team-decision.ts:2414",
+    "doc_key": "rule:src/lib/team-decision.ts:2676",
     "kind": "rule",
     "title": "Regra em team-decision.ts",
     "content": "M7.5.67: cartão que só registra um horário já combinado no chat: a fala de origem e o estado do card quando ele abriu. `confirmed`: a IA já confirma o horário; falso quando a fala pode ser programada.",

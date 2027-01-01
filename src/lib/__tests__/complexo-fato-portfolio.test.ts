@@ -342,8 +342,12 @@ describe("4 · confirmação de fato com botões", () => {
     expect(f.calls).toEqual([]);
   });
 
-  it("o clique: resposta única ao hóspede com o fato escolhido + aprendizado do imóvel", async () => {
-    const options = factOptions(["110V", "220V"]);
+  it.each([
+    ["duradoura: vira aprendizado do imóvel", true],
+    ["não declarada duradoura: não aprende", false],
+  ])("o clique: resposta única ao hóspede com o fato escolhido (%s)", async (_caso, lasting) => {
+    const meta = { subject: "property_fact" as const, reservation_id: null, ask: null, asked_time: null, situation: null, ...(lasting ? { lasting: true } : {}) };
+    const options = factOptions(["110V", "220V"]).map((o) => ({ ...o, meta }));
     const row = {
       id: "d9",
       property_id: "p1",
@@ -406,6 +410,7 @@ describe("4 · confirmação de fato com botões", () => {
         reply,
         deliver,
         learnFact,
+        now: () => new Date("2026-12-03T20:05:00Z"),
         topic: async () => ({ verdict: "not_answered" }) as never,
       },
     );
@@ -416,6 +421,7 @@ describe("4 · confirmação de fato com botões", () => {
       factAnswer: "220V",
     });
     expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ text: "Pode usar: 220V." }));
+    if (!lasting) return void expect(learnFact).not.toHaveBeenCalled();
     expect(learnFact).toHaveBeenCalledWith({
       decisionId: "d9",
       propertyId: "p1",
