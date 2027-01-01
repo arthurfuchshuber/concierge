@@ -90,7 +90,7 @@ describe("falhas das primeiras respostas (31/12)", () => {
     ["compromisso declarado sem o tipo correspondente", "commitments e commitmentKinds devem ter sempre o mesmo tamanho e a mesma ordem. Sem promessa de ação futura, ambos ficam vazios."],
     ["aviso prometido sem pergunta à equipe", "Não anuncie que vai verificar, consultar ou retornar depois."],
     ["desconhecimento dito como registro ou sistema", "Nunca transfira ao hóspede detalhes internos sobre registros, sistemas ou ferramentas."],
-    ["previsão do tempo que ninguém pediu", "Dado consultado que ninguém pediu só entra quando muda o que a pessoa precisa decidir ou fazer agora."],
+    ["previsão do tempo que ninguém pediu", "Dado consultado que ninguém pediu fica com você, salvo risco relevante e imediato ou o que a pessoa precisa fazer agora."],
   ])("%s", (_falha, principio) => {
     expect(prompt.split(principio)).toHaveLength(2);
   });
