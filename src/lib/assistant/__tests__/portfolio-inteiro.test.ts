@@ -15,6 +15,9 @@ const conv = (id: string, property_id: string, guest_name: string): Row => ({ id
 const msg = (id: string, conversation_id: string, content: string, extra: Row = {}): Row => ({
   id, conversation_id, content, role: "user", sender_type: "guest", is_internal_note: false, created_at: `2026-12-30T12:00:0${id.slice(1)}Z`, ...extra,
 });
+const learning = (id: string, property_id: string, statement: string, extra: Row = {}): Row => ({
+  id, property_id, statement, category: "equipamentos", source: "team_instruction", evidence_refs: [], status: "approved", decided_at: "2026-12-01T00:00:00Z", ...extra,
+});
 const DATA: Record<string, Row[]> = {
   properties: [
     { id: "p1", name: "Studio 101", owner_id: "dono", lat: -25.5, lng: -54.58 },
@@ -28,15 +31,16 @@ const DATA: Record<string, Row[]> = {
     msg("m3", "c9", "água em outra conta"),
   ],
   guest_ai_learning_entries: [
-    { property_id: "p2", category: "estrutura", statement: "O portão da garagem é manual.", status: "approved", decided_at: "2026-12-01T00:00:00Z" },
-    { property_id: "p2", category: "estrutura", statement: "Rascunho.", status: "pending", decided_at: "2026-12-01T00:00:00Z" },
-    { property_id: "x9", category: "estrutura", statement: "De outra conta.", status: "approved", decided_at: "2026-12-01T00:00:00Z" },
+    learning("l1", "p2", "O portão da garagem é manual."),
+    learning("l2", "p2", "Rascunho ainda não aprovado.", { status: "pending" }),
+    learning("l3", "x9", "Aprendizado de outra conta."),
+    learning("l4", "p2", "Ainda estamos sem energia no prédio.", { evidence_refs: ["decision:9"] }),
   ],
 };
 
 const written: string[] = [];
 let externalText = { read: false };
-function tool(name: string, args: Row, o: { userId?: string; rpc?: Row } = {}): Promise<any> {
+function tool(name: string, args: Row, o: { userId?: string; rpc?: Row; fail?: string } = {}): Promise<any> {
   const supabase = {
     rpc: async () => o.rpc ?? { data: true, error: null },
     from(t: string) {
@@ -45,6 +49,7 @@ function tool(name: string, args: Row, o: { userId?: string; rpc?: Row } = {}): 
       const val = (r: Row, c: string) => c.split(".").reduce<any>((a, k) => a?.[k], r);
       let max = Infinity;
       let from = 0;
+      const error = t === o.fail ? { message: "x" } : null;
       const out = () => rows.slice(from, Math.min(rows.length, from + max));
       const q: Row = {
         select: () => q,
@@ -58,10 +63,11 @@ function tool(name: string, args: Row, o: { userId?: string; rpc?: Row } = {}): 
           rows = rows.filter((r) => String(val(r, c) ?? "").toLowerCase().includes(needle));
           return q;
         },
+        like: () => q,
         limit: (n: number) => ((max = n), q),
         range: (a: number, b: number) => ((from = a), (max = b - a + 1), q),
-        maybeSingle: async () => ({ data: out()[0] ?? null, error: null }),
-        then: (res: (v: unknown) => unknown) => res({ data: out(), error: null }),
+        maybeSingle: async () => ({ data: out()[0] ?? null, error }),
+        then: (res: (v: unknown) => unknown) => res({ data: error ? null : out(), error }),
       };
       for (const w of ["insert", "update", "upsert", "delete"]) q[w] = () => (written.push(`${t}:${w}`), q);
       return q;
@@ -122,6 +128,29 @@ describe("portfólio inteiro à vista no painel", () => {
   it("aprendizados: só os aprovados e só dos imóveis do turno", async () => {
     const r = await tool("consultar_aprendizados_portfolio", { imovel_ids: null, contem: null, a_partir_de: null });
     expect(r.aprendizados.map((a: Row) => a.texto)).toEqual(["O portão da garagem é manual."]);
+  });
+
+  it("senha cadastrada em um imóvel some até da conversa de outro", async () => {
+    DATA["properties"]![0]!.lock_code = "Girassol77";
+    DATA["property_chat_messages"]!.push(msg("m4", "c2", "água: a senha da outra porta é Girassol77"));
+    const r = await tool("ler_conversa_portfolio", { conversaId: "c2", a_partir_de: null });
+    expect(JSON.stringify(r)).not.toContain("Girassol77");
+    DATA["property_chat_messages"]!.pop();
+    delete DATA["properties"]![0]!.lock_code;
+  });
+
+  it("sem conseguir conferir as senhas, o texto não sai", async () => {
+    const r = await tool("buscar_conversas_portfolio", SEARCH, { fail: "property_playbook_entries" });
+    expect(r.mensagens).toHaveLength(2);
+    expect(JSON.stringify(r)).not.toContain("Faltou");
+    const l = await tool("consultar_aprendizados_portfolio", { imovel_ids: null, contem: null, a_partir_de: null }, { fail: "property_playbook_entries" });
+    expect(JSON.stringify(l)).not.toContain("portão");
+  });
+
+  it("listar conversas e consultar aprendizados não travam as ações do turno", async () => {
+    await tool("buscar_conversas_portfolio", { ...SEARCH, termos: null });
+    await tool("consultar_aprendizados_portfolio", { imovel_ids: null, contem: null, a_partir_de: null });
+    expect(externalText.read).toBe(false);
   });
 
   it("distância em linha reta entre imóveis", async () => {
