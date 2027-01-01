@@ -29,6 +29,7 @@ export type ApiResource = {
 
 export const API_RESOURCES: readonly ApiResource[] = [
   { method: "GET", path: "/capabilities", scope: null, what: "O que esta chave pode fazer agora: endereços, permissões e campos", params: "nenhum" },
+  { method: "GET", path: "/openapi.json", scope: null, what: "Especificação OpenAPI 3.0 desta API, gerada das rotas, ações e permissões", params: "nenhum" },
   { method: "GET", path: "/properties", scope: "properties:read", what: "Imóveis", params: "property_id" },
   { method: "GET", path: "/owners", scope: "properties:read", what: "Proprietários cadastrados e os imóveis vinculados a cada um", params: "nenhum" },
   { method: "GET", path: "/properties/{id}/fields", scope: "properties:read", what: "Campos do imóvel: Dossiê, taxas e regras do anúncio e linhas criadas à mão, sem dados de acesso", params: "nenhum" },
@@ -41,8 +42,8 @@ export const API_RESOURCES: readonly ApiResource[] = [
   { method: "PATCH", path: "/blocks/{id}", scope: "calendar:write", what: "Altera o período ou o motivo do bloqueio", params: "start, end, note" },
   { method: "DELETE", path: "/blocks/{id}", scope: "calendar:write", what: "Libera as datas do bloqueio", params: "nenhum" },
   { method: "GET", path: "/reservations", scope: "reservations:read", what: "Reservas, pelo check-in; valores futuros ainda não foram pagos. Para faturamento ou ganhos, use /statement/summary", params: "status, from, to, limit, offset, property_id" },
-  { method: "POST", path: "/reservations/{id}/checkin", scope: "reservations:write", what: "Confirma o check-in do hóspede", params: "nenhum" },
-  { method: "POST", path: "/reservations/{id}/checkout", scope: "reservations:write", what: "Confirma o check-out do hóspede", params: "nenhum" },
+  { method: "POST", path: "/reservations/{id}/checkin", scope: "reservations:write", what: "Confirma o check-in do hóspede", params: "method, confidence, evidence_note, evidence_url (opcionais)" },
+  { method: "POST", path: "/reservations/{id}/checkout", scope: "reservations:write", what: "Confirma o check-out do hóspede", params: "method, confidence, evidence_note, evidence_url (opcionais)" },
   { method: "GET", path: "/cleanings", scope: "cleanings:read", what: "Limpezas", params: "from, to, status, property_id" },
   { method: "POST", path: "/cleanings", scope: "cleanings:write", needs: "finance:write", what: "Cria uma limpeza manual para um prestador", params: "property_id, provider_id, date, cleaning_type, price, note, reservation_id, on_conflict" },
   { method: "POST", path: "/cleanings/complete", scope: "cleanings:write", what: "Conclui a limpeza ou marca que não será realizada", params: "reservation_id ou cleaning_id, cleaning_type, performed" },
@@ -96,7 +97,7 @@ export const API_RESOURCES: readonly ApiResource[] = [
 
 /** Nome do arquivo de rota de um caminho do registro (`/blocks/{id}` → `v1.blocks.$id.ts`). */
 export function routeFileOf(path: string): string {
-  return `v1${path.replace(/\{(\w+)\}/g, "$$$1").replace(/\//g, ".")}.ts`;
+  return `v1${path.replace(/\./g, "[.]").replace(/\{(\w+)\}/g, "$$$1").replace(/\//g, ".")}.ts`;
 }
 
 /** O que uma chave com estas permissões pode chamar. Valores a mais (`needs`) aparecem como aviso, não como bloqueio. */
