@@ -190,7 +190,7 @@ export const getWeatherForecast: GuestTool<WeatherArgs> = {
   spec: {
     name: "get_weather_forecast",
     description:
-      "Previsão do tempo REAL (agora e próximos dias) no local do imóvel do hóspede. Use sempre antes de falar de clima, chuva ou temperatura; sem retorno desta consulta, não afirme previsão. Traz também os avisos oficiais de tempo (alertas_oficiais, com órgão e validade): cite-os como vieram, sem criar recomendação própria. alertas_status sem_alertas é só 'nenhum aviso encontrado', nunca garantia de tempo normal; indisponivel é consulta não concluída.",
+      "Previsão do tempo REAL (agora e próximos dias) no local do imóvel do hóspede. Use sempre antes de falar de clima, chuva ou temperatura; sem retorno desta consulta, não afirme previsão. Traz também os avisos oficiais de tempo (alertas_oficiais, com órgão e validade): ao falar de um aviso, não mude o que ele diz nem crie recomendação própria. O retorno é para você entender: ao hóspede vai só o dia e o assunto de que ele fala. alertas_status sem_alertas é só 'nenhum aviso encontrado', nunca garantia de tempo normal; indisponivel é consulta não concluída.",
     parameters: {
       type: "object",
       properties: {
