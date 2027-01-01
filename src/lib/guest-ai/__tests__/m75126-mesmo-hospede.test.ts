@@ -21,11 +21,12 @@ const data = (ota: string | null): Record<string, Row[]> => ({
     msg("2", "antes", "A senha da porta é Girassol77.", "human"),
     msg("3", "antes", "Trocamos a resistência.", "human"),
     msg("4", "outro", "Sou outra pessoa."),
+    msg("5", "antes", "Aviso automático do canal.", "system"),
+    msg("6", "antes", "Origem desconhecida.", "robo"),
   ],
   property_playbook_entries: [],
 });
-function db(ota: string | null, fail?: string) {
-  const all = data(ota);
+function db(ota: string | null, fail?: string, all = data(ota)) {
   return {
     from(t: string) {
       let rows = all[t] ?? [];
@@ -54,11 +55,19 @@ describe("M7.5.126 conversas do mesmo hóspede", () => {
     expect(text).toContain("Casa Aconchegante");
     expect(text).not.toContain("Girassol77");
     expect(text).not.toContain("outra pessoa");
+    expect(text).not.toContain("Aviso automático");
+    expect(text).not.toContain("Origem desconhecida");
+    expect(r).toMatchObject({ partial: false });
   });
   it("sem conta da plataforma, sem reserva ou acompanhante no WhatsApp: nada", async () => {
     expect(await read(null)).toEqual({ status: "sem_identidade" });
     expect(await read("airbnb:1", turn({ reservationId: null }))).toEqual({ status: "sem_identidade" });
     expect(await read("airbnb:1", turn({ surface: "whatsapp", guestSessionId: "wa:5545999990000" }))).toEqual({ status: "sem_identidade" });
+  });
+  it("teto de estadias batido é declarado como leitura incompleta", async () => {
+    const all = data("airbnb:1");
+    for (let i = 0; i < 13; i += 1) all["property_reservations"]!.push({ id: `x${i}`, property_id: "p2", "guest_contacts->>ota_guest_id": "airbnb:1" });
+    expect(await fetchSameGuestHistory(turn(), { db: db("airbnb:1", undefined, all) })).toMatchObject({ partial: true });
   });
   it("sem conferir as senhas, o texto não sai", async () => {
     expect(await read("airbnb:1", turn(), "property_playbook_entries")).toMatchObject({ messages: [] });
