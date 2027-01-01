@@ -330,6 +330,7 @@ export const REGIONAL_SITUATION_COLUMNS = ["id", "city", "kind", "neighborhoods"
  * Origem geográfica do imóvel para as ferramentas de consulta (lugares e rotas, 07/11/2026): coordenadas do
  * cadastro e localidade. Nada além disso (sem endereço, sem credenciais). Posse conferida pelo `owner_id`.
  */
+export const OWN_PLACE_COLUMNS = ["id", "owner_id", "name", "lat", "lng", "archived_at"] as const;
 export const PROPERTY_ORIGIN_COLUMNS = ["id", "owner_id", "lat", "lng", "city", "state", "country"] as const;
 /** Edição gravada do feed "O que rola na cidade" (mesma tabela que a Home lê). */
 export const CITY_NEWS_COLUMNS = ["items", "date"] as const;
