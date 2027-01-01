@@ -76,7 +76,13 @@ export async function fetchPropertyOrigin(
 /** Resultado da porta: ponto de uma acomodação nossa, nome que serve a mais de uma (ou sem ponto), ou nome que não é nosso. */
 export type OwnPlace = { lat: number; lng: number } | "sem_ponto" | null;
 
-const plainName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export const plainName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Acomodações cujo nome é o pedido. O nome encurtado ("Casa Aconchegante") só vale inteiro, com 8 letras ou mais. */
+export function matchOwnName<T extends { name: string }>(ours: readonly T[], wanted: string): T[] {
+  const exact = ours.filter((r) => r.name === wanted);
+  return exact.length ? exact : ours.filter((r) => wanted.length >= 8 && (` ${r.name} `.includes(` ${wanted} `) || ` ${wanted} `.includes(` ${r.name} `)));
+}
 
 /**
  * M7.5.127: distância até OUTRA acomodação nossa pelo nome. As coordenadas ficam dentro do servidor: o modelo escreve o
@@ -101,9 +107,7 @@ export async function fetchOwnPlace(
       .filter((r) => r["owner_id"] === turn.tenantId && !r["archived_at"])
       .map((r) => ({ name: plainName(publicPropertyTitle(typeof r["name"] === "string" ? r["name"] : null) ?? ""), point: originFrom(r["lat"], r["lng"]) }))
       .filter((r) => r.name);
-    const exact = ours.filter((r) => r.name === wanted);
-    // o nome encurtado ("Casa Aconchegante") só vale quando aponta para uma acomodação só
-    const found = exact.length ? exact : ours.filter((r) => wanted.length >= 8 && (` ${r.name} `.includes(` ${wanted} `) || ` ${wanted} `.includes(` ${r.name} `)));
+    const found = matchOwnName(ours, wanted);
     if (!found.length) return null;
     return found.length === 1 && found[0]!.point ? found[0]!.point : "sem_ponto";
   } catch (e) {

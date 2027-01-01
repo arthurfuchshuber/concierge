@@ -486,6 +486,14 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
       continue;
     }
     for (const [i, it] of ev.items.entries()) {
+      if (it.identityOnly && it.name.trim()) {
+        const norm = normalizeUnitName(it.name);
+        const known = entries.find((x) => x.names.some((y) => normalizeUnitName(y) === norm)) ?? upsert(`consulta:${norm}`, () => fresh(`consulta:${norm}`, false));
+        if (known.primary) continue;
+        addName(known, it.name);
+        addSource(known, { kind: "portfolio_tool", ref: `tool:${ev.callId}#${i}` });
+        continue;
+      }
       const rooms = airbnbRoomsId(it.url, { officialOnly: true });
       if (!rooms || !it.name.trim()) {
         discarded.invalidLink += 1;

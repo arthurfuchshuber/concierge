@@ -13,9 +13,10 @@ import { getTransitRoute } from "./google-transit";
 import { officialPageEnabled, readSearchPage, searchWeb } from "./web-search";
 import { queryPortfolio } from "./portfolio-search";
 import { readListing } from "./listing-read";
+import { consultPortfolioUnit } from "./portfolio-unit";
 
 export const GUEST_TOOLS: ReadonlyMap<string, GuestTool<unknown>> = new Map(
-  ([searchCityPlaces, calculatePropertyDistance, getTransitRoute, getWeatherForecast, getFlightStatus, searchWeb, readSearchPage, queryPortfolio, readListing] as GuestTool<unknown>[]).map((t) => [
+  ([searchCityPlaces, calculatePropertyDistance, getTransitRoute, getWeatherForecast, getFlightStatus, searchWeb, readSearchPage, queryPortfolio, readListing, consultPortfolioUnit] as GuestTool<unknown>[]).map((t) => [
     t.spec.name,
     Object.freeze(t),
   ]),
@@ -44,5 +45,6 @@ export function toolSpecsFor(
   if (availability.webSearch && ctx.searchPages && officialPageEnabled()) specs.push(readSearchPage.spec);
   if (ctx.portfolio && ctx.today) specs.push(queryPortfolio.spec);
   if (ctx.portfolio && ctx.today && ctx.offeredListing) specs.push(readListing.spec);
+  if (ctx.portfolioUnit) specs.push(consultPortfolioUnit.spec);
   return specs;
 }
