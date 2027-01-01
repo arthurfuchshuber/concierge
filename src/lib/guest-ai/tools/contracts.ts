@@ -39,6 +39,8 @@ export interface GuestToolContext {
   privateTerms?: readonly string[];
   /** Porta do portfólio (imóveis da mesma conta). Ausente ⇒ `query_portfolio` não é oferecida. */
   portfolio?: PortfolioPort | null;
+  /** M7.5.126 · o que é público de qualquer acomodação da conta. Ausente ⇒ `consultar_imovel_portfolio` não é oferecida. */
+  portfolioUnit?: ((q: { name: string; checkin: string | null; checkout: string | null }, signal: AbortSignal) => Promise<PortfolioUnitResult | null>) | null;
   /** M7.5.127 · ponto de outra acomodação da conta pelo nome (fica no servidor). Ausente ⇒ o destino é só texto. */
   ownPlace?: ((destination: string, signal: AbortSignal) => Promise<{ lat: number; lng: number } | "sem_ponto" | null>) | null;
   /** M7.5.82 · porta de leitura do anúncio de uma opção já oferecida. Ausente ⇒ `read_listing` não é oferecida. */
@@ -78,6 +80,8 @@ export interface PortfolioEvidence {
     checkin: string;
     checkout: string;
     exact: boolean;
+    /** M7.5.126 · acomodação só consultada: existe e pode ser citada; sem link e sem período, nunca é oferta. */
+    identityOnly?: boolean;
     /**
      * Etapa 2.1B · Fase 2: `properties.id` do item, só quando o retorno ENTREGUE trazia o handle carimbado pelo
      * sistema (v7). Ausente/`null` ⇒ item só com o link (`rooms:<id>`, sem handle e sem papel na v7).
@@ -145,6 +149,29 @@ export interface OfferedListingFacts {
   /** Alguma leitura bateu no teto. */
   partial: boolean;
 }
+
+/** M7.5.126 · o público de uma acomodação nossa (sem link, preço, endereço nem acesso). */
+export interface PortfolioUnitFacts {
+  /** Interno: só vira o handle opaco da tentativa; nunca vai ao modelo. */
+  propertyId: string;
+  name: string;
+  checkinTime: string | null;
+  checkoutTime: string | null;
+  maxGuests: number | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  amenities: readonly string[];
+  blocks: Array<{ field: string; lines: string[] }>;
+  learned: string[];
+  /** Há noite tomada no período pedido; `null` = sem período ou não lido. */
+  occupied: boolean | null;
+  partial: boolean;
+}
+
+export type PortfolioUnitResult =
+  | { status: "found"; unit: PortfolioUnitFacts }
+  | { status: "current"; name: string }
+  | { status: "choose"; names: string[] };
 
 /** Transporte HTTP injetável (produção: gateway do Google Maps; testes: falso, sem rede). */
 export type MapsHttp = (

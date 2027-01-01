@@ -111,14 +111,20 @@ export function portfolioEvidenceFrom(
   ctx: GuestToolContext,
 ): PortfolioEvidence | null {
   const tenantId = ctx.evidenceScope?.tenantId;
-  if ((name !== "query_portfolio" && name !== "read_listing") || !tenantId) return null;
+  if ((name !== "query_portfolio" && name !== "read_listing" && name !== "consultar_imovel_portfolio") || !tenantId) return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
   } catch {
     return null;
   }
-  const r = parsed as { ok?: unknown; resultados?: unknown; nome?: unknown; link_airbnb?: unknown } | null;
+  const r = parsed as { ok?: unknown; resultados?: unknown; nome?: unknown; link_airbnb?: unknown; unidade?: unknown } | null;
+  // M7.5.126: consultar prova só a IDENTIDADE (pode ser citada e descrita); sem link e sem datas, nunca vira oferta
+  if (name === "consultar_imovel_portfolio") {
+    if (r?.ok !== true || typeof r.nome !== "string") return null;
+    const key = typeof r.unidade === "string" && ctx.unitHandles ? ctx.unitHandles.keyOf(r.unidade) : null;
+    return { callId, tenantId, items: [{ name: r.nome, url: "", checkin: "", checkout: "", exact: false, identityOnly: true, ...(key?.startsWith("prop:") ? { propertyId: key.slice(5) } : {}) }] };
+  }
   // M7.5.82: anúncio lido prova só a IDENTIDADE da unidade (sem datas ⇒ nunca disponibilidade nem oferta)
   if (name === "read_listing")
     return r?.ok === true && typeof r.nome === "string" && typeof r.link_airbnb === "string"

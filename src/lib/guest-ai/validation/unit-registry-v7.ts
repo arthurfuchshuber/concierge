@@ -383,6 +383,14 @@ export function buildTurnUnitRegistryV7(input: BuildUnitRegistryV7Input): TurnUn
       continue;
     }
     for (const [i, it] of ev.items.entries()) {
+      if (it.identityOnly && it.name?.trim()) {
+        const id = typeof it.propertyId === "string" && it.propertyId ? it.propertyId : null;
+        if (id === propertyId) continue;
+        const known = upsert(id ? `prop:${id}` : `consulta:${normalizeUnitName(it.name)}`, id);
+        addName(known, it.name);
+        addSource(known, "portfolio_tool", `tool:${ev.callId}#${i}`);
+        continue;
+      }
       const url = officialUrl(it.url);
       const rooms = url ? airbnbRoomsId(url, { officialOnly: true }) : null;
       if (!url || !rooms || !it.name?.trim()) {
