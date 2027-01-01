@@ -17,6 +17,7 @@ export type AiCostDomain = "guest_ai" | "panel_assistant" | "none";
 
 export const AI_COST_ORIGINS = {
   "guest_reply.generation": { domain: "guest_ai", label: "Resposta ao hóspede (geração do turno)" },
+  "guest_reply.surroundings": { domain: "guest_ai", label: "Leitura de relatos do entorno" },
   "guest_reply.ops_signals": {
     domain: "guest_ai",
     label: "Leitura dos sinais de entrada e saída do turno",

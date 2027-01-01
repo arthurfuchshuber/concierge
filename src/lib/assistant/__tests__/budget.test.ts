@@ -17,7 +17,7 @@ const S = (spentUsd: number): AssistantBudgetState => ({
 describe("orçamento do assistente (teto base elástico até 3x)", () => {
   it("origem do assistente tem domínio próprio; a IA de atendimento não muda", () => {
     expect(aiCostDomain("panel.assistant")).toBe("panel_assistant");
-    expect(Object.values(AI_COST_ORIGINS).filter((o) => o.domain === "guest_ai")).toHaveLength(11);
+    expect(Object.values(AI_COST_ORIGINS).filter((o) => o.domain === "guest_ai")).toHaveLength(12);
   });
   it("ok → elástico → bloqueado nos limites exatos", () => {
     expect(assistantBudgetStatus(S(0))).toBe("ok");

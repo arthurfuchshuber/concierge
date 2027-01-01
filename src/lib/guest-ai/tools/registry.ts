@@ -15,9 +15,10 @@ import { queryPortfolio } from "./portfolio-search";
 import { readListing } from "./listing-read";
 import { consultPortfolioUnit } from "./portfolio-unit";
 import { consultSameGuest } from "./same-guest";
+import { consultSurroundings } from "./surroundings";
 
 export const GUEST_TOOLS: ReadonlyMap<string, GuestTool<unknown>> = new Map(
-  ([searchCityPlaces, calculatePropertyDistance, getTransitRoute, getWeatherForecast, getFlightStatus, searchWeb, readSearchPage, queryPortfolio, readListing, consultPortfolioUnit, consultSameGuest] as GuestTool<unknown>[]).map((t) => [
+  ([searchCityPlaces, calculatePropertyDistance, getTransitRoute, getWeatherForecast, getFlightStatus, searchWeb, readSearchPage, queryPortfolio, readListing, consultPortfolioUnit, consultSameGuest, consultSurroundings] as GuestTool<unknown>[]).map((t) => [
     t.spec.name,
     Object.freeze(t),
   ]),
@@ -48,5 +49,6 @@ export function toolSpecsFor(
   if (ctx.portfolio && ctx.today && ctx.offeredListing) specs.push(readListing.spec);
   if (ctx.portfolioUnit) specs.push(consultPortfolioUnit.spec);
   if (ctx.pastConversations) specs.push(consultSameGuest.spec);
+  if (ctx.surroundings) specs.push(consultSurroundings.spec);
   return specs;
 }

@@ -335,6 +335,9 @@ export const OWN_PLACE_COLUMNS = ["id", "owner_id", "name", "lat", "lng", "archi
 export const PORTFOLIO_UNIT_COLUMNS = ["id", "owner_id", "name", "address", "archived_at", "checkin_time", "checkout_time", "airbnb_guest_count", "airbnb_bedroom_count", "airbnb_bathroom_count", "airbnb_amenities"] as const;
 // M7.5.126 · conversas do MESMO hóspede em outras reservas: só o que foi dito, sem quem atendeu, anexo ou canal
 export const SAME_GUEST_MESSAGE_COLUMNS = ["id", "conversation_id", "role", "sender_type", "content", "created_at", "is_internal_note", "delivery_status"] as const;
+// M7.5.126 · relatos do entorno: o endereço e o ponto só servem para medir a proximidade, nunca saem
+export const SURROUNDINGS_PROPERTY_COLUMNS = ["id", "owner_id", "name", "short_description", "address", "city", "lat", "lng", "archived_at"] as const;
+export const SURROUNDINGS_CONVERSATION_COLUMNS = ["id", "property_id", "reservation_id", "guest_session_id", "last_message_at"] as const;
 export const PROPERTY_ORIGIN_COLUMNS = ["id", "owner_id", "lat", "lng", "city", "state", "country"] as const;
 /** Edição gravada do feed "O que rola na cidade" (mesma tabela que a Home lê). */
 export const CITY_NEWS_COLUMNS = ["items", "date"] as const;

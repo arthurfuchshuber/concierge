@@ -65,6 +65,8 @@ import { fetchPortfolioListings } from "@/lib/guest-ai/data/property-calendar.se
 import { fetchOfferedListing } from "@/lib/guest-ai/data/offered-listing.server";
 import { fetchPortfolioUnit } from "@/lib/guest-ai/data/portfolio-unit.server";
 import { pastConversationsPort } from "@/lib/guest-ai/data/same-guest.server";
+import { fetchSurroundingsMessages } from "@/lib/guest-ai/data/surroundings.server";
+import { readSurroundings } from "@/lib/guest-ai/turn/surroundings-reader.server";
 import { airbnbRoomsId } from "@/lib/guest-ai/validation/unit-mentions";
 import { loadStayAuthorizationSource } from "@/lib/guest-ai/data/stay-authorization.server";
 import { loadSenderIdentitySource } from "@/lib/guest-ai/data/sender-identity.server";
@@ -1225,6 +1227,14 @@ export async function generateGuestAiTurn(
         searchPages: new Map<string, string>(),
         portfolioUnit: (q: { name: string; checkin: string | null; checkout: string | null }, signal: AbortSignal) => fetchPortfolioUnit(turn, q, { db: abortableDb(abortableDb(db, controller.signal), signal) }),
         pastConversations: pastConversationsPort(turn, (signal) => abortableDb(abortableDb(db, controller.signal), signal)),
+        surroundings: async (signal: AbortSignal) => {
+          const at = new Date(now());
+          const read = await fetchSurroundingsMessages(turn, at, { db: abortableDb(abortableDb(db, controller.signal), signal) });
+          if (!read) return null;
+          const trace = claimed?.suggestionId ?? turn.messageId;
+          const reports = await readSurroundings({ messages: read.messages, now: at, traceId: trace, cost: { origin: "guest_reply.surroundings", turnId: trace }, remainingMs: () => 6_000, signal });
+          return reports ? { reports, partial: read.partial } : null;
+        },
         offeredListing: (id: string, signal: AbortSignal) => fetchOfferedListing(turn, id, { offeredNow: offeredNow.has(id) }, { db: abortableDb(abortableDb(db, controller.signal), signal) }),
         // Etapa 2.1B: só carimba a evidência de unidades com a conta do turno validado (nunca vai ao modelo)
         evidenceScope: { tenantId: turn.tenantId },

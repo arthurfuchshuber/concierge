@@ -157,7 +157,7 @@ export const LIMITS = {
   /** Soma dos tamanhos (caracteres) de todas as Data URLs de imagem da requisição (~7,5 MB de imagem). */
   maxImageDataUrlChars: 10_000_000,
   /** Ferramentas declaradas por requisição. */
-  maxTools: 12,
+  maxTools: 16,
   /** Chamadas de ferramenta aceitas numa resposta do modelo (as demais são descartadas pelo chamador). */
   maxToolCalls: 6,
   /** Tamanho máximo do JSON de argumentos de uma chamada. */
