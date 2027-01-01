@@ -63,7 +63,7 @@ import { fetchGuideSections } from "@/lib/guest-ai/data/guide-sections.server";
 import { fetchCredentialCatalog } from "@/lib/guest-ai/data/credential-catalog.server";
 import { unavailableCatalog, type CredentialCatalog } from "@/lib/guest-ai/credential-catalog";
 import type { ReservationAlteration } from "@/lib/guest-ai/reservation-alteration";
-import type { GuestReservationLinks } from "@/lib/guest-ai/reservation-relation";
+import { staysElsewhere, type GuestReservationLinks } from "@/lib/guest-ai/reservation-relation";
 import type { PropertyComplex } from "@/lib/guest-ai/property-complex";
 import { PROPERTY_SCOPE_COLUMNS, cols } from "@/lib/guest-ai/data/projections";
 import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
@@ -315,6 +315,8 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     }
     throwIfAborted(signal);
   }
+  const ownElsewhere = staysElsewhere(otherReservations);
+  if (calendar.status === "available" && ownElsewhere.length) calendar = { ...calendar, ownElsewhere };
   // M7.5.7.2 A4 (17/12/2026): pedido de alteração feito na plataforma para ESTA reserva (só leitura). Término pela
   // saída oficial no fuso do imóvel; sem fuso comprovado ⇒ não comprovado. Falha ⇒ indisponível (nunca "nenhum").
   let reservationAlteration: ReservationAlteration | null = null;

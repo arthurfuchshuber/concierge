@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2027-01-01T02:07:55.448Z";
+export const GENERATED_AT = "2027-01-01T12:56:29.338Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5179,6 +5179,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/OperationWorkspace.tsx",
     "audience": [],
     "content_hash": "11f231840136917937c3a2ea9d7f0b40"
+  },
+  {
+    "doc_key": "rule:isOwnStayElsewhere",
+    "kind": "rule",
+    "title": "Regra — isOwnStayElsewhere",
+    "content": "Troca de acomodação (01/01/2027): a oração cita pelo nome a acomodação em que ESTE hóspede tem reserva confirmada e\ntoda data escrita nela cai dentro dessa reserva. Data fora dela, outra acomodação ou reserva não comprovada seguem\nconferidas no calendário deste imóvel.",
+    "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
+    "audience": [],
+    "content_hash": "3ea51f376426bfed515562720f52710a"
   },
   {
     "doc_key": "rule:isPausedNow",
@@ -13011,7 +13020,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fbe39ddf134209dd4e0b08bf593f1361"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22047",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22141",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "M7.5.20: datas da reserva CONFIRMADA vinculada ao turno (a própria linha excluída da ocupação). Só existe com a\nlinha confirmada lida neste imóvel e nas mesmas datas; reserva cancelada ou não lida ⇒ ausente.",
@@ -13020,7 +13029,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a44c383430ad7d3e41a6161a61b134d8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22692",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22953",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Período pedido que não cabe aqui: as janelas do MESMO tamanho mais próximas, reserváveis NESTE imóvel pelas regras\ndo anúncio (mínimo de noites, horizonte de reserva). Vazio = nenhuma em ±21 dias; ausente = não calculado.",
@@ -13029,7 +13038,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5669bde5f1593afc0812ba5149b38542"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:23743",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24004",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "M7.5.7.2 (A2): com reserva ATIVA, o período novo que o hóspede citou (entrada e saída), avaliado pelas mesmas regras\nda consulta (noites livres sem contar a própria reserva, mínimo de noites, horizonte, calendário dinâmico).\nSimulação: não aprova nem confirma a alteração; quem decide é o anfitrião na plataforma.",
@@ -13038,7 +13047,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6e3c774e5e044c2666849afd6251bf1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24456",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24717",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Elegibilidade pela regra da casa (Pilar 4.5, mantido pelo titular em 17/12/2026: prazo de cancelamento sem custo\nencerrado = não dá para alterar). Separada da disponibilidade do calendário e posta pelo builder a partir do\n`ctx:cancelamento_sem_custo`; ausente = não conferida (tratada como desconhecida).",
@@ -13137,7 +13146,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:7635",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:7651",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",

@@ -117,6 +117,14 @@ export function buildReservationLinks(
   };
 }
 
+/** As reservas do mesmo hóspede em OUTRA acomodação, com nome público: o que a leitura do calendário deste imóvel não vê. */
+export function staysElsewhere(links: GuestReservationLinks | null): Array<{ name: string; checkin: string; checkout: string }> {
+  if (!links || links.status !== "available") return [];
+  return [links.previous, links.next, ...links.overlaps].flatMap((r) =>
+    r && !r.sameProperty && r.propertyName ? [{ name: r.propertyName, checkin: r.checkin, checkout: r.checkout }] : [],
+  );
+}
+
 /** A conversa da reserva anterior só emenda quando ela é CONSECUTIVA e no MESMO imóvel (parecer do GPT). */
 export function linkedStayReservationId(links: GuestReservationLinks | null | undefined): string | null {
   if (!links || links.status !== "available" || !links.previous) return null;

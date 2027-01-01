@@ -439,6 +439,12 @@ export function extractRequestedPeriod(text: string, today: string, opts: { requ
   return { checkin, checkout, nights };
 }
 
+export interface OwnStayElsewhere {
+  name: string;
+  checkin: string;
+  checkout: string;
+}
+
 export interface PropertyCalendarOccupancy {
   propertyId: string;
   /** Hoje no fuso do imóvel (YYYY-MM-DD). */
@@ -456,6 +462,8 @@ export interface PropertyCalendarOccupancy {
    * linha confirmada lida neste imóvel e nas mesmas datas; reserva cancelada ou não lida ⇒ ausente.
    */
   ownConfirmedStay?: { checkin: string; checkout: string };
+  /** Reservas confirmadas do MESMO hóspede em OUTRA acomodação (identidade comprovada no canal), com o nome público. */
+  ownElsewhere?: readonly OwnStayElsewhere[];
   mentionedDates: readonly MentionedDateSummary[];
   /** Período pedido na mensagem mais recente com datas (consulta sem estadia), avaliado neste imóvel. */
   requested?: PeriodAssessment | null;
@@ -840,7 +848,7 @@ export function findCalendarCollisions(reply: string, occ: CollisionCalendar | n
 
 /** O recorte do calendário que a conferência de noites lê. */
 export type CollisionCalendar = Pick<PropertyCalendarOccupancy, "occupiedRanges" | "today" | "windowStart" | "windowEnd"> &
-  Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges" | "mentionedDates" | "ownConfirmedStay">>;
+  Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges" | "mentionedDates" | "ownConfirmedStay" | "ownElsewhere">>;
 
 /** Oração que a leitura por palavras acusa, com as noites de terceiro que ela alcança. */
 export interface AccusedClause {
@@ -877,6 +885,8 @@ export function accusedClauses(reply: string, occ: CollisionCalendar | null | un
     if (!SUGGEST.test(clause) || DENIES.test(clause)) continue;
     // a oração fala de OUTRA acomodação do portfólio (consultada e livre): não é o calendário deste imóvel
     if (altNames.some((re) => re.test(clause))) continue;
+    // a oração fala da reserva do PRÓPRIO hóspede em outra acomodação: as datas são dela, não deste calendário
+    if (isOwnStayElsewhere(clause, occ)) continue;
     // M7.5.20: explicação da mecânica das noites com as datas da PRÓPRIA hóspede (verbo subordinado, sem compromisso)
     if (isGuestDateExplanation(clause, occ.today, new Set((occ.mentionedDates ?? []).map((d) => d.date)))) continue;
     let hits: string[] = [];
@@ -927,14 +937,31 @@ export function portfolioCandidateIds(occ: WithAlternatives, max = 2): string[] 
 
 /** Padrões do nome das alternativas do portfólio ("Studio n° 101 ..." ⇒ "studio 101", "studio n 101"). */
 function portfolioNamePatterns(occ: Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges">>): RegExp[] {
-  const alts = calendarAlternatives(occ);
-  const out: RegExp[] = [];
-  for (const a of alts) {
-    const m = /^([a-z]+)\W+(?:n\W*)?(\d+)\b/.exec(norm(a.name));
-    if (m) out.push(new RegExp(String.raw`\b${m[1]}\W+(?:n\W*)?${m[2]}\b`));
-    else if (norm(a.name).trim()) out.push(new RegExp(norm(a.name).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  }
-  return out;
+  return calendarAlternatives(occ).flatMap((a) => namePattern(a.name) ?? []);
+}
+
+/** Como o nome de uma acomodação aparece na oração ("Studio n° 101 ..." ⇒ "studio 101", "studio n 101"). */
+function namePattern(name: string): RegExp | null {
+  const m = /^([a-z]+)\W+(?:n\W*)?(\d+)\b/.exec(norm(name));
+  if (m) return new RegExp(String.raw`\b${m[1]}\W+(?:n\W*)?${m[2]}\b`);
+  const whole = norm(name).trim();
+  return whole ? new RegExp(whole.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) : null;
+}
+
+/**
+ * Troca de acomodação (01/01/2027): a oração cita pelo nome a acomodação em que ESTE hóspede tem reserva confirmada e
+ * toda data escrita nela cai dentro dessa reserva. Data fora dela, outra acomodação ou reserva não comprovada seguem
+ * conferidas no calendário deste imóvel.
+ */
+function isOwnStayElsewhere(clause: string, occ: CollisionCalendar): boolean {
+  return (occ.ownElsewhere ?? []).some((s) => {
+    if (!namePattern(s.name)?.test(clause)) return false;
+    return [...clause.matchAll(DATE_MENTION)].every((m) => {
+      const monthRaw = m[2] ?? m[4] ?? (m[6] ? String(MONTHS.indexOf(m[6]) + 1) : null);
+      const date = resolveDate(Number(m[1] ?? m[3] ?? m[5]), monthRaw ? Number(monthRaw) : null, occ.today);
+      return date !== null && date >= s.checkin && date <= s.checkout;
+    });
+  });
 }
 
 // ─────────────── recorte enxuto para o prompt (diretiva 11/11/2026: menos tokens, resumo determinístico) ───────────────
