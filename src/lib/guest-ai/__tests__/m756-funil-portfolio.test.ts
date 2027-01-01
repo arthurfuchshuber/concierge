@@ -343,3 +343,29 @@ describe("F15 · capacidade conhecida e suficiente", () => {
     expect((await run(async () => raw, { guests: 2 }))["motivo_sem_opcao"]).toBe("nenhuma_comporta_o_grupo");
   });
 });
+
+describe("M7.5.123: outro proprietário só quando o da conversa não tem o que atende", () => {
+  const outro = prop("alheio", { owner_contact_id: "outro_dono" });
+  const mesmo = prop("vizinho");
+  const nomes = async (tables: Record<string, Row[]>, q: Partial<typeof Q> = {}) =>
+    (await read(tables, q))!.listings.map((l) => l.sameOwner);
+  const ocupado = (id: string) => busy(id, "2026-12-09", "2026-12-16");
+
+  it("havendo outra unidade do mesmo proprietário, o alheio não sai", async () => {
+    expect(await nomes(base([mesmo, outro], [lst("vizinho"), lst("alheio")], [ocupado("aqui")]))).toEqual([true]);
+  });
+  it("a própria unidade atendendo, o alheio não sai nem vai funil sem item", async () => {
+    const r = (await read(base([outro], [lst("alheio")])))!;
+    expect(r.listings).toEqual([]);
+    expect(r.funnel).toBeNull();
+  });
+  it("sem opção do mesmo proprietário, o alheio continua disponível", async () => {
+    expect(await nomes(base([mesmo, outro], [lst("vizinho"), lst("alheio")], [ocupado("aqui"), ocupado("vizinho")]))).toEqual([false]);
+  });
+  it("a própria unidade não comporta o pedido: o alheio entra", async () => {
+    const grande = prop("alheio", { owner_contact_id: "outro_dono", airbnb_guest_count: 8 });
+    expect(await nomes(base([grande], [lst("alheio")]), { guests: 6 })).toEqual([false]);
+    expect(await nomes(base([outro], [lst("alheio")]), { amenity: "piscina" })).toEqual([]);
+    expect(await nomes(base([prop("alheio", { owner_contact_id: "outro_dono", airbnb_bedroom_count: 3 })], [lst("alheio")]), { minBedrooms: 2 })).toEqual([false]);
+  });
+});

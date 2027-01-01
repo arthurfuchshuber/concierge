@@ -25,6 +25,8 @@ export interface TeamDecisionSignal {
   options: TeamDecisionOption[] | null;
   /** M7.5.87: o que mais a equipe precisa resolver neste turno e que os botões não respondem. Ausente = nada. */
   rest?: string;
+  /** M7.5.124: a resposta continua verdadeira depois desta estadia. Só assim vira aprendizado do imóvel; ausente = não. */
+  lasting?: true;
 }
 
 export const TEAM_REST_MAX_CHARS = 300;
@@ -49,6 +51,8 @@ export interface DecisionMeta {
   ask: string | null;
   /** Horário que o hóspede escreveu, quando é um só. */
   asked_time: string | null;
+  /** M7.5.124: a resposta da equipe é dado duradouro do imóvel (declarado por quem perguntou). */
+  lasting?: boolean;
   /** Preparo do imóvel no momento do pedido. */
   situation: string | null;
   /** M7.5.67: cartão que só registra um horário já combinado no chat: a fala de origem e o estado do card quando ele abriu. `confirmed`: a IA já confirma o horário; falso quando a fala pode ser programada. */
@@ -88,7 +92,7 @@ function parseOption(v: unknown, subject: TeamSubject): TeamDecisionOption | nul
 export function parseTeamDecision(v: unknown): TeamDecisionSignal | null {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
-  if (Object.keys(o).some((k) => !["subject", "question", "options", "rest"].includes(k))) return null;
+  if (Object.keys(o).some((k) => !["subject", "question", "options", "rest", "lasting"].includes(k))) return null;
   const subject = TEAM_SUBJECTS.find((s) => s === o["subject"]);
   if (!subject) return null;
   const q = clean(o["question"]);
@@ -98,7 +102,7 @@ export function parseTeamDecision(v: unknown): TeamDecisionSignal | null {
   const options = parsed.length && parsed.every((x): x is TeamDecisionOption => x !== null) ? parsed : null;
   const labels = options?.map((x) => optionLabel(x).toLowerCase()) ?? [];
   const rest = clean(o["rest"]);
-  return { subject, question, options: new Set(labels).size === labels.length ? options : null, ...(rest.length >= 8 ? { rest: rest.slice(0, TEAM_REST_MAX_CHARS) } : {}) };
+  return { subject, question, options: new Set(labels).size === labels.length ? options : null, ...(rest.length >= 8 ? { rest: rest.slice(0, TEAM_REST_MAX_CHARS) } : {}), ...(o["lasting"] === true ? { lasting: true as const } : {}) };
 }
 
 const hour = (hhmm: string) => `${Number(hhmm.slice(0, 2))}h${hhmm.slice(3) === "00" ? "" : hhmm.slice(3)}`;
