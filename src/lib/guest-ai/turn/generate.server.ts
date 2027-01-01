@@ -64,6 +64,7 @@ import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
 import { fetchPortfolioListings } from "@/lib/guest-ai/data/property-calendar.server";
 import { fetchOfferedListing } from "@/lib/guest-ai/data/offered-listing.server";
 import { fetchPortfolioUnit } from "@/lib/guest-ai/data/portfolio-unit.server";
+import { pastConversationsPort } from "@/lib/guest-ai/data/same-guest.server";
 import { airbnbRoomsId } from "@/lib/guest-ai/validation/unit-mentions";
 import { loadStayAuthorizationSource } from "@/lib/guest-ai/data/stay-authorization.server";
 import { loadSenderIdentitySource } from "@/lib/guest-ai/data/sender-identity.server";
@@ -1223,6 +1224,7 @@ export async function generateGuestAiTurn(
         offeredNow,
         searchPages: new Map<string, string>(),
         portfolioUnit: (q: { name: string; checkin: string | null; checkout: string | null }, signal: AbortSignal) => fetchPortfolioUnit(turn, q, { db: abortableDb(abortableDb(db, controller.signal), signal) }),
+        pastConversations: pastConversationsPort(turn, (signal) => abortableDb(abortableDb(db, controller.signal), signal)),
         offeredListing: (id: string, signal: AbortSignal) => fetchOfferedListing(turn, id, { offeredNow: offeredNow.has(id) }, { db: abortableDb(abortableDb(db, controller.signal), signal) }),
         // Etapa 2.1B: só carimba a evidência de unidades com a conta do turno validado (nunca vai ao modelo)
         evidenceScope: { tenantId: turn.tenantId },

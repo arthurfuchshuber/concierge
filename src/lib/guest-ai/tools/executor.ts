@@ -111,7 +111,7 @@ export function portfolioEvidenceFrom(
   ctx: GuestToolContext,
 ): PortfolioEvidence | null {
   const tenantId = ctx.evidenceScope?.tenantId;
-  if ((name !== "query_portfolio" && name !== "read_listing" && name !== "consultar_imovel_portfolio") || !tenantId) return null;
+  if ((name !== "query_portfolio" && name !== "read_listing" && name !== "consultar_imovel_portfolio" && name !== "consultar_conversas_do_hospede") || !tenantId) return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
@@ -119,6 +119,12 @@ export function portfolioEvidenceFrom(
     return null;
   }
   const r = parsed as { ok?: unknown; resultados?: unknown; nome?: unknown; link_airbnb?: unknown; unidade?: unknown } | null;
+  // as acomodações das conversas anteriores podem ser citadas pelo nome (identidade, nunca oferta)
+  if (name === "consultar_conversas_do_hospede") {
+    const list = (parsed as { mensagens?: unknown } | null)?.mensagens;
+    const seen = [...new Set((Array.isArray(list) ? list : []).map((m) => (m as Record<string, unknown>)?.["acomodacao"]).filter((n): n is string => typeof n === "string" && !!n.trim()))];
+    return seen.length ? { callId, tenantId, items: seen.map((n) => ({ name: n, url: "", checkin: "", checkout: "", exact: false, identityOnly: true })) } : null;
+  }
   // M7.5.126: consultar prova só a IDENTIDADE (pode ser citada e descrita); sem link e sem datas, nunca vira oferta
   if (name === "consultar_imovel_portfolio") {
     if (r?.ok !== true || typeof r.nome !== "string") return null;
