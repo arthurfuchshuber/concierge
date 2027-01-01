@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2027-01-01T15:57:57.338Z";
+export const GENERATED_AT = "2027-01-01T16:04:14.360Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3861,10 +3861,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:fetchOwnPlace",
     "kind": "rule",
     "title": "Regra — fetchOwnPlace",
-    "content": "M7.5.126: distância até OUTRA acomodação nossa pelo nome. As coordenadas ficam dentro do servidor: o modelo escreve o\nnome e recebe só a distância. Só imóveis ativos da conta do turno; nome ambíguo ou sem coordenadas nunca vai ao\ngeocodificador (inventaria uma distância).",
+    "content": "M7.5.127: distância até OUTRA acomodação nossa pelo nome. As coordenadas ficam dentro do servidor: o modelo escreve o\nnome e recebe só a distância. Só imóveis ativos da conta do turno; nome ambíguo ou sem coordenadas nunca vai ao\ngeocodificador (inventaria uma distância).",
     "source_path": "src/lib/guest-ai/data/property-origin.server.ts",
     "audience": [],
-    "content_hash": "1e15401e3100287b443be4e85766b017"
+    "content_hash": "ea5700c5417d22054b6080325f2186c8"
   },
   {
     "doc_key": "rule:fetchPortfolioAlternatives",
