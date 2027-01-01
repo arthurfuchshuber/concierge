@@ -1,5 +1,6 @@
 /** M7.5.127: distância até outra acomodação nossa pelo nome, sem o modelo ver endereço nem coordenada. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { calculatePropertyDistance } from "@/lib/guest-ai/tools/google-routes";
 import { fetchOwnPlace } from "@/lib/guest-ai/data/property-origin.server";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -33,5 +34,18 @@ describe("M7.5.127 ponto de outra acomodação nossa", () => {
     expect(await find("Chalé de outra conta")).toBeNull();
     expect(await find("Apartamento arquivado no centro")).toBeNull();
     expect(await find("Aeroporto de Foz do Iguaçu")).toBeNull();
+  });
+});
+
+describe("M7.5.127 a ferramenta não inventa distância", () => {
+  it("nome nosso ambíguo ou sem ponto nunca chega ao Google", async () => {
+    const http = vi.fn();
+    const res = await calculatePropertyDistance.execute(
+      { destination: "Avenida das Cataratas" },
+      { origin: { lat: -25.5, lng: -54.5 }, city: "Foz do Iguaçu", region: "PR", country: "BR", ownPlace: async () => "sem_ponto" as const } as never,
+      { http, signal: new AbortController().signal } as never,
+    );
+    expect(res).toEqual({ ok: false, erro: "sem_rota" });
+    expect(http).not.toHaveBeenCalled();
   });
 });
