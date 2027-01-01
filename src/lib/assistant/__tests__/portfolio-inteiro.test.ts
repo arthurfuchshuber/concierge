@@ -40,19 +40,23 @@ const DATA: Record<string, Row[]> = {
 
 const written: string[] = [];
 let externalText = { read: false };
-function tool(name: string, args: Row, o: { userId?: string; rpc?: Row; fail?: string } = {}): Promise<any> {
+function tool(name: string, args: Row, o: { userId?: string; rpc?: Row; fail?: string; omit?: string } = {}): Promise<any> {
   const supabase = {
     rpc: async () => o.rpc ?? { data: true, error: null },
     from(t: string) {
       const join = (r: Row) => (t === "property_chat_messages" ? { ...r, property_chat_conversations: DATA["property_chat_conversations"]!.find((c) => c.id === r.conversation_id) } : r);
       let rows = (DATA[t] ?? []).map(join);
+      // `omit`: a conferência das senhas responde sem erro, mas sem um dos imóveis
       const val = (r: Row, c: string) => c.split(".").reduce<any>((a, k) => a?.[k], r);
       let max = Infinity;
       let from = 0;
       const error = t === o.fail ? { message: "x" } : null;
       const out = () => rows.slice(from, Math.min(rows.length, from + max));
       const q: Row = {
-        select: () => q,
+        select: (c: string) => {
+          if (o.omit && t === "properties" && c.includes("lock_code")) rows = rows.filter((r) => r.id !== o.omit);
+          return q;
+        },
         order: () => q,
         gte: () => q,
         lte: () => q,
@@ -145,6 +149,13 @@ describe("portfólio inteiro à vista no painel", () => {
     expect(JSON.stringify(r)).not.toContain("Faltou");
     const l = await tool("consultar_aprendizados_portfolio", { imovel_ids: null, contem: null, a_partir_de: null }, { fail: "property_playbook_entries" });
     expect(JSON.stringify(l)).not.toContain("portão");
+  });
+
+  it("conferência que volta faltando um imóvel também não solta texto", async () => {
+    const r = await tool("buscar_conversas_portfolio", SEARCH, { omit: "p2" });
+    expect(r.mensagens).toHaveLength(2);
+    expect(JSON.stringify(r)).not.toContain("Faltou");
+    expect(JSON.stringify(r)).not.toContain("voltou");
   });
 
   it("listar conversas e consultar aprendizados não travam as ações do turno", async () => {
