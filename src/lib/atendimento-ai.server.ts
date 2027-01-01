@@ -168,8 +168,8 @@ export async function instructionScopeWarning(
 }
 
 export interface RegionalReading {
-  /** `building`: fato de agora que vale para o prédio todo (só pela fala da equipe). */
-  state: "active" | "ended" | "building";
+  /** `building`: fato de agora que vale para o prédio todo; `property`: só para esta acomodação (ambos só pela fala da equipe). */
+  state: "active" | "ended" | "building" | "property";
   /** Posição (a partir de 0) da situação já marcada de que se trata; null = outra. */
   marked: number | null;
   kind: string;
@@ -200,7 +200,7 @@ const REGIONAL_ANSWER = [
   "marcada = número da situação já marcada de que se trata, ou null se for outra.",
   `Quando ativa, dê o tipo em poucas palavras, nomeando o que aconteceu; os bairros atingidos, só se estiverem afirmados (senão null); e um texto de até ${REGIONAL_AUTO_TEXT_CHARS} caracteres para a IA reaproveitar com outros hóspedes da mesma cidade, sem nomes de pessoas nem do imóvel.`,
   "Em qualquer dúvida, estado = nenhuma.",
-  'Responda só em JSON: {"estado": "ativa"|"encerrada"|"predio"|"nenhuma", "marcada": número ou null, "kind": "…", "neighborhoods": "…" ou null, "ai_text": "…"}.',
+  'Responda só em JSON: {"estado": "ativa"|"encerrada"|"predio"|"imovel"|"nenhuma", "marcada": número ou null, "kind": "…", "neighborhoods": "…" ou null, "ai_text": "…"}.',
 ];
 
 function markedLines(marked: RegionalContext["marked"]): string {
@@ -232,14 +232,15 @@ async function readRegional(i: RegionalContext, system: string[], evidence: stri
   const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   // encerrar só vale para uma situação marcada e apontada
   if (j.estado === "encerrada") return marked === null ? null : { state: "ended", marked, kind: "", aiText: "", neighborhoods: null };
-  if (j.estado !== "ativa" && !(building && j.estado === "predio")) return null;
+  if (j.estado !== "ativa" && !(building && (j.estado === "predio" || j.estado === "imovel"))) return null;
   const kind = text(j.kind, 80);
   // nunca corta frase no meio: o que não couber sai por frases inteiras; sem nenhuma que caiba, não marca
   const aiText = wholeSentences(text(j.ai_text, 2_000), REGIONAL_AUTO_TEXT_CHARS);
   if (!kind || !aiText) return null;
   // fato do prédio nunca carrega acesso: sem o "não" explícito do classificador, descarta
-  if (j.estado === "predio" && j.contem_acesso !== false) return null;
+  if ((j.estado === "predio" || j.estado === "imovel") && j.contem_acesso !== false) return null;
   if (j.estado === "predio") return { state: "building", marked: null, kind, aiText, neighborhoods: null };
+  if (j.estado === "imovel") return { state: "property", marked: null, kind, aiText, neighborhoods: null };
   return { state: "active", marked, kind: kind.charAt(0).toUpperCase() + kind.slice(1), aiText, neighborhoods: text(j.neighborhoods, 200) || null };
 }
 
@@ -252,7 +253,8 @@ export async function classifyRegional(i: RegionalContext & { teamText: string }
       "estado = ativa só quando a fala afirma que a situação é da região e está acontecendo.",
       "estado = encerrada só quando a fala afirma que uma das situações marcadas já terminou. Previsão, expectativa, silêncio ou mudança de assunto não encerram.",
       "estado = predio quando o alcance que a fala declara é o prédio ou o conjunto das nossas acomodações e ela informa um fato de agora (área, equipamento, serviço ou fornecimento, como energia, água, internet, portão ou elevador): que há, que faltou ou que voltou. Quando quem fala responde pelo conjunto (nós, as nossas acomodações), o alcance é o conjunto. O que a fala diz só da acomodação desta conversa, ou de um item dela, não é do prédio, e o alcance nunca se amplia por dedução. Esse fato não encerra situação marcada da cidade. Nesse caso, o kind nomeia o assunto e o ai_text diz o fato como a equipe o afirmou, sem nomes, unidades, senhas, códigos nem telefones.",
-      "Com estado = predio, responda também o campo contem_acesso: true se a fala traz ou descreve senha, código, chave ou outro meio de entrar, mesmo em palavras; false só quando não traz nenhum.",
+      "estado = imovel quando a fala informa um fato de agora só sobre a acomodação desta conversa (fornecimento, equipamento ou serviço dela): que há, que faltou ou que voltou. Vale mesmo quando a causa é da região: o que a fala afirma é como a acomodação está. Pergunta, previsão, combinado com a pessoa ou regra da casa não são fato de agora. kind e ai_text como no prédio.",
+      "Com estado = predio ou imovel, responda também o campo contem_acesso: true se a fala traz ou descreve senha, código, chave ou outro meio de entrar, mesmo em palavras; false só quando não traz nenhum.",
     ];
     return await readRegional(i, system, `Fala da equipe: """${i.teamText.slice(0, 800)}"""`, deps.llm ?? defaultLlm, true);
   } catch {
