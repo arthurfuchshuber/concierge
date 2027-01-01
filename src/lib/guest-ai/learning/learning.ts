@@ -274,11 +274,19 @@ export type LivingDocumentLoad =
  * fora da lista fechada, frase vazia ou com segredo (defesa em
  * profundidade: uma frase aprovada nunca leva segredo ao modelo).
  */
+/** M7.5.125: marca, na própria evidência, de que a resposta de botão é dado duradouro do imóvel. */
+export const LASTING_REF = "lasting";
+/** Resposta de botão sem essa marca valia só para aquele momento (ex.: "ainda sem energia"): não é mais usada. */
+export function fromMomentAnswer(refs: unknown): boolean {
+  return Array.isArray(refs) && !refs.includes(LASTING_REF) && refs.some((r) => typeof r === "string" && r.startsWith("decision:"));
+}
+
 export function normalizeLivingRows(propertyId: string, rows: readonly unknown[]): LivingDocumentItem[] {
   const valid: Array<LivingDocumentItem & { decidedAt: string | null }> = [];
   for (const raw of rows) {
     const r = (raw ?? {}) as Record<string, unknown>;
     if (r["property_id"] !== propertyId || typeof r["id"] !== "string") continue;
+    if (fromMomentAnswer(r["evidence_refs"])) continue;
     const category = r["category"];
     const source = r["source"];
     if (!(LEARNING_CATEGORIES as readonly unknown[]).includes(category)) continue;

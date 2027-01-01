@@ -30,6 +30,7 @@ import {
 } from "./team-learning";
 import { planQualification, type LearningScope, type PropertyRef } from "./qualify";
 
+export const SUPERSEDED_NOTE = "Deixou de valer: a equipe informou que mudou";
 export const AUTO_APPROVED_NOTE = "Aprendido automaticamente da mensagem da equipe";
 export const SOURCE_DELETED_NOTE = "Mensagem de origem apagada";
 export const UNDO_NOTE = "Desfeito pela equipe";
@@ -301,17 +302,24 @@ export async function learnFromTeamMessage(input: TeamMessageInput, deps: Silent
     if (parsed.livingDuplicates.length) {
       res.repaired = (await retireLivingDuplicates(admin, { propertyId, userId: actor, duplicates: parsed.livingDuplicates, now: deps.now?.() })).revoked;
     }
-    if (parsed.facts.length === 0) return end("done", res.reason);
-
-    const propose = deps.propose ?? ((c: LearningCandidateInput) => proposeLearningCandidate(c, { db: admin }));
-    const now = (deps.now ?? (() => new Date()))();
-    // Aprovação automática só em nome de quem pode treinar a IA (titular ou membro com ai_train);
-    // sem a permissão o fato fica pendente para revisão de quem tem.
+    // M7.5.125: o que a mensagem mostra que deixou de valer sai de uso sozinho (a linha e a evidência ficam; dá para reaprovar)
+    if (parsed.superseded.length === 0 && parsed.facts.length === 0) return end("done", res.reason);
+    // só quem pode treinar a IA (titular ou membro com ai_train) aprova ou revoga em seu nome
     let canTrain = actor === String(prop.owner_id ?? "");
     if (!canTrain && prop.owner_id) {
       const { data: ok } = await admin.rpc("has_member_permission", { _user_id: actor, _owner_id: String(prop.owner_id), _permission: "ai_train" });
       canTrain = ok === true;
     }
+    if (canTrain) {
+      for (const id of parsed.superseded) {
+        if (await decideAs(admin, id, "approved", "revoked", actor, SUPERSEDED_NOTE, (deps.now ?? (() => new Date()))())) res.repaired += 1;
+      }
+    }
+    if (parsed.facts.length === 0) return end("done", res.reason);
+
+    const propose = deps.propose ?? ((c: LearningCandidateInput) => proposeLearningCandidate(c, { db: admin }));
+    const now = (deps.now ?? (() => new Date()))();
+    // sem a permissão o fato fica pendente para revisão de quem tem
     for (const f of parsed.facts) {
       // o imóvel vem da conversa (banco), nunca do modelo; evidência = a mensagem da equipe
       const r = await propose({

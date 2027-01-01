@@ -760,7 +760,7 @@ async function learnConfirmedFact(i: { decisionId: string; propertyId: string; u
       propertyId: i.propertyId,
       category: "duvidas_frequentes",
       statement: factLearningStatement(i.question, i.answer),
-      evidence: { source: "team_instruction", propertyId: i.propertyId, refs: [`decision:${i.decisionId}`, `by:${i.userId}`], closed: true },
+      evidence: { source: "team_instruction", propertyId: i.propertyId, refs: [`decision:${i.decisionId}`, `by:${i.userId}`, "lasting"], closed: true },
     });
     if (!res.ok || !("id" in res) || !res.id) return;
     const { autoApproveForOwner } = await import("@/lib/guest-ai-learning/silent.server");
