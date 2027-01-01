@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2027-01-01T14:30:29.837Z";
+export const GENERATED_AT = "2027-01-01T15:16:01.542Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -14163,7 +14163,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8a2d73937308e4a2116d28a4da992a4a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:2751",
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:2755",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Páginas que a busca web DESTE turno devolveu, por domínio. `read_search_page` só abre o que está aqui: o modelo\nescolhe entre os resultados e nunca escreve um endereço. Ausente ⇒ a ferramenta não é oferecida.",
@@ -14172,7 +14172,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d9a3f23eddd2bc4d0cae2fd820daca31"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:3181",
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:3185",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Etapa 2.1B (Fase 1): escopo da EVIDÊNCIA de unidades — conta (tenant) do turno validado. Só carimba a\nevidência que o executor extrai do retorno de `query_portfolio`; nunca vai ao modelo nem a ferramenta\nalguma. Ausente ⇒ nenhuma evidência é produzida (o registro do turno fica sem unidades do portfólio).",
@@ -14181,7 +14181,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "593cf29e5fa407e313d23f7230cfb0b5"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:4362",
+    "doc_key": "rule:src/lib/guest-ai/tools/contracts.ts:4366",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Etapa 2.1B · Fase 2: `properties.id` do item, só quando o retorno ENTREGUE trazia o handle carimbado pelo\nsistema (v7). Ausente/`null` ⇒ item só com o link (`rooms:<id>`, sem handle e sem papel na v7).",

@@ -4,7 +4,12 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { alertsCache, getWeatherForecast, googleWeatherCache } from "@/lib/guest-ai/tools/weather";
-import { getTransitRoute, parseTransit, transitCache } from "@/lib/guest-ai/tools/google-transit";
+import {
+  NO_TRANSIT_GUIDANCE,
+  getTransitRoute,
+  parseTransit,
+  transitCache,
+} from "@/lib/guest-ai/tools/google-transit";
 import { toolSpecsFor } from "@/lib/guest-ai/tools/registry";
 import { parseGoogleAlerts } from "@/lib/weather-google";
 import { isBrazilTimeZone, nationalHolidays, upcomingHolidays } from "@/lib/national-holidays";
@@ -85,6 +90,16 @@ describe("alertas oficiais dentro do clima", () => {
       alertas_status: "indisponivel",
     });
   });
+  it("instrução longa é cortada no fim de frase ou de palavra, nunca no meio", () => {
+    const read = (instruction: string) =>
+      parseGoogleAlerts({ weatherAlerts: [{ eventType: "x", instruction: [instruction] }] }, 0)![0]!
+        .instrucoes[0]!;
+    const frase = "Não se abrigue debaixo de árvores. ";
+    expect(read(frase.repeat(30))).toBe(`${frase.repeat(11).trim()} …`);
+    expect(read("palavra ".repeat(80))).toBe(`${"palavra ".repeat(50).trim()} …`);
+    expect(read(frase.trim())).toBe(frase.trim());
+  });
+
   it("aviso vencido não passa", () => {
     expect(
       parseGoogleAlerts(
@@ -180,14 +195,18 @@ describe("transporte público", () => {
     });
   });
   it("sem itinerário é diferente de falha da consulta", async () => {
-    expect(await exec(vi.fn(async () => ok({})))).toEqual({ ok: false, erro: "sem_rota" });
+    expect(await exec(vi.fn(async () => ok({})))).toMatchObject({
+      ok: false,
+      erro: "sem_rota",
+      orientacao: NO_TRANSIT_GUIDANCE,
+    });
     expect(
       await exec(
         vi.fn(async () =>
           ok({ routes: [{ legs: [{ steps: [{ travelMode: "WALK", distanceMeters: 500 }] }] }] }),
         ),
       ),
-    ).toEqual({ ok: false, erro: "sem_rota" });
+    ).toMatchObject({ ok: false, erro: "sem_rota", orientacao: NO_TRANSIT_GUIDANCE });
     expect(await exec(vi.fn(async () => fail))).toEqual({ ok: false, erro: "indisponivel" });
   });
   it("é oferecida com coordenadas e cada uso fica registrado", () => {
