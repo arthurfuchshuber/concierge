@@ -357,3 +357,8 @@ export function apiReadHandlers(
   });
   return { GET, POST: methodNotAllowed, PUT: methodNotAllowed, PATCH: methodNotAllowed, DELETE: methodNotAllowed };
 }
+
+/** Endereço inexistente sob `/api/public/v1/`: 404 em JSON, sem ler chave nem banco (rotas existentes não passam aqui). */
+export const unknownApiRoute = securePublicHandler("public-api", () =>
+  apiError(404, "not_found", "Rota não encontrada na API pública v1. Consulte GET /api/public/v1/capabilities para recursos disponíveis."),
+);

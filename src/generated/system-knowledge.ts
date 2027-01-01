@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2027-01-01T22:10:28.684Z";
+export const GENERATED_AT = "2027-01-01T22:22:49.430Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -16035,6 +16035,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "57781be622d022eeecf24b0bc6cc1c57"
   },
   {
+    "doc_key": "rule:src/lib/public-api/openapi.ts:0",
+    "kind": "rule",
+    "title": "Regra em openapi.ts",
+    "content": "Especificação OpenAPI 3.0 da API v1, montada do registro de rotas, do catálogo de ações e da lista de permissões:\nnada escrito à mão por rota, então recurso novo aparece sozinho e o que sai, sai também. Puro.",
+    "source_path": "src/lib/public-api/openapi.ts",
+    "audience": [],
+    "content_hash": "11f8ed6cf35232b00a381425913388d2"
+  },
+  {
     "doc_key": "rule:src/lib/public-api/projections.ts:0",
     "kind": "rule",
     "title": "Regra em projections.ts",
@@ -16510,6 +16519,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/team-decision.ts",
     "audience": [],
     "content_hash": "b69780833c8b36a06746aaf8ac9fb494"
+  },
+  {
+    "doc_key": "rule:stayEvidenceFields",
+    "kind": "rule",
+    "title": "Regra — stayEvidenceFields",
+    "content": "Campos opcionais do check-in e do check-out. Sem padrão: o que não veio fica `null` (\"não informado\"), nunca\n\"confirmado\". Nenhum campo informado = `null`. O endereço não é acessado pelo sistema.",
+    "source_path": "src/lib/public-api/write.server.ts",
+    "audience": [],
+    "content_hash": "7d1195ac4eeaf8cd259de54589a2c29a"
   },
   {
     "doc_key": "rule:stayMoment",

@@ -75,7 +75,7 @@ describe("H1 · núcleo do funil: quem chama runAdvanceArrival", () => {
         ["src/routes/api/public/v1.reservations.$id.checkout.ts", "checkout"],
       ] as const) {
         expect(code(r), r).toMatch(/scope: "reservations:write"/);
-        expect(code(r), r).toMatch(new RegExp(`confirmStayStep\\([\\s\\S]*?, "${step}"\\)`));
+        expect(code(r), r).toMatch(new RegExp(`confirmStayStep\\([\\s\\S]*?, "${step}", stayEvidenceFields\\(body\\)\\)`));
       }
     });
 

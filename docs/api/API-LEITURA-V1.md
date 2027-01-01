@@ -256,13 +256,26 @@ curl -X PATCH -H "Authorization: Bearer cia_live_SUA_CHAVE" -H "Content-Type: ap
 ### Check-in e check-out
 
 #### POST /reservations/{id}/checkin e POST /reservations/{id}/checkout
-Sem corpo. Confirmam a entrada e a saída do hóspede, com as mesmas travas da tela (imóvel ainda em limpeza,
+Confirmam a entrada e a saída do hóspede (o corpo é opcional), com as mesmas travas da tela (imóvel ainda em limpeza,
 estadia anterior em aberto, não comparecimento) e os mesmos avisos à equipe. Só a partir da data de entrada.
 Repetir não refaz a etapa (`already_done: true`). Confirmar a saída coloca a limpeza na fila.
 
 ```json
-{ "data": { "reservation_id": "…", "property_id": "…", "checkin_confirmed": true, "checkout_confirmed": false, "already_done": false } }
+{ "data": { "reservation_id": "…", "property_id": "…", "checkin_confirmed": true, "checkout_confirmed": false, "already_done": false, "evidence_recorded": false, "evidence": null } }
 ```
+
+**Evidência (opcional, no corpo JSON).** São declarações de quem chama: o sistema registra no log de auditoria, não
+verifica e não acessa o endereço informado. Não há valor padrão: o que não vier fica "não informado".
+
+| Campo | Aceita |
+|---|---|
+| `method` | `manual`, `operator`, `facial`, `document`, `pin`, `sensor`, `api` |
+| `confidence` | `confirmed`, `estimated`, `unverified` |
+| `evidence_note` | texto de até 500 caracteres |
+| `evidence_url` | endereço `https` sem usuário e senha, ou o caminho devolvido por `POST /files` (`purpose: "record"`) para o mesmo imóvel; o arquivo tem de existir |
+
+A resposta traz `evidence_recorded` e `evidence` (com `"source": "declared_by_api_key"`). Etapa já concluída
+(`already_done: true`) não recebe evidência e a original não muda.
 
 ### Limpezas: concluir e direcionar
 
@@ -381,6 +394,9 @@ Filtros: `status` (`pending`, `scheduled`, `processing`, `confirmed`, `rejected`
 `creating`, `unknown`), `property_id`, `limit`, `offset`. Só `confirmed` significa pago.
 
 ## A API se descreve sozinha
+
+`GET /openapi.json` devolve a especificação OpenAPI 3.0 de todas as rotas, ações e permissões (qualquer chave válida).
+Endereço que não existe sob `/api/public/v1/` responde `404` em JSON (`not_found`).
 
 ### GET /capabilities
 Vale para qualquer chave. Devolve o que ESTA chave pode fazer agora: `permissions` (cada permissão e se a chave a tem), `resources` (todo endereço da API, com `allowed`, e `values_permission`/`values_allowed` quando a chamada pode mexer em valores) e `property_fields.catalog` (campos do Dossiê). Recurso, ação ou campo novo aparece aqui sem aviso prévio, e some quando deixa de existir: leia este endereço em vez de fixar a lista no seu sistema.
