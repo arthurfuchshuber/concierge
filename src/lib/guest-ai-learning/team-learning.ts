@@ -54,12 +54,13 @@ Destinos:
 2) "novos_campos": dado cadastral legítimo do imóvel que NÃO tem campo no catálogo. Dê um rótulo curto e claro, "segredo": true para senha, código, PIN ou qualquer credencial, "audiencia": "G" (hóspede com reserva ativa; obrigatória para segredo), "P" (qualquer interessado) ou "I" (só a equipe), e "secao" de 1 a 6 conforme o catálogo.
 3) "vivo_duplicado": entrada do <documento_vivo> que só repete um dado cadastral: devolva o id dela e, se o valor estiver na frase, o campo do catálogo e o valor. Dica prática que só CITA algo do cadastro para explicar onde fica, como funciona ou o que fazer não é duplicata.
 4) "fatos": observação prática sem campo no cadastro: onde fica algo, como usar um aparelho, um macete, regra da casa, algo da vizinhança. Um fato nunca repete valor que foi para o cadastro. "escopo": "imovel", "cidade" (vale para a cidade) ou "conta" (diretriz da empresa). Nunca identifique pessoas nem escreva telefone, código de reserva ou valor em dinheiro. Frase objetiva, impessoal, em português, de 15 a 300 caracteres. Categoria (exatamente uma): ${LEARNING_CATEGORIES.join(", ")}.
+5) "vivo_superado": id de entrada do <documento_vivo> que esta mensagem mostra que DEIXOU de ser verdade, porque a situação mudou de fato ou a condição descrita terminou. Exige que a mensagem afirme isso; exceção de um dia, caso de um só hóspede ou assunto parecido não bastam. Na dúvida, não inclua.
 
 "temporalidade" em cadastro, novos_campos e fatos: "permanente" quando é o dado do imóvel; "estadia" quando vale só para esta hospedagem ou para este hóspede (o que é provisório, o que foi combinado só com ele, uma preferência dele ou uma condição do momento). Julgue pelo sentido, não pelas palavras.
 
 Só o que a MENSAGEM DA EQUIPE afirma conta; a conversa anterior é só contexto. Saudação, agradecimento ou combinado pontual: listas vazias (é o mais comum).
 
-Responda estritamente em JSON: {"cadastro":[{"campo":"...","valor":"...","operacao":"substituir","temporalidade":"permanente"}],"novos_campos":[{"rotulo":"...","valor":"...","segredo":true,"audiencia":"G","secao":2,"temporalidade":"permanente"}],"vivo_duplicado":[{"entrada":"v1","campo":"...","valor":"..."}],"fatos":[{"categoria":"...","fato":"...","temporalidade":"permanente","escopo":"imovel"}]}`;
+Responda estritamente em JSON: {"cadastro":[{"campo":"...","valor":"...","operacao":"substituir","temporalidade":"permanente"}],"novos_campos":[{"rotulo":"...","valor":"...","segredo":true,"audiencia":"G","secao":2,"temporalidade":"permanente"}],"vivo_duplicado":[{"entrada":"v1","campo":"...","valor":"..."}],"vivo_superado":["v2"],"fatos":[{"categoria":"...","fato":"...","temporalidade":"permanente","escopo":"imovel"}]}`;
 
 export interface TeamPromptExtras {
   catalog: readonly DossierSlot[];
@@ -132,6 +133,8 @@ export interface TeamLearningParse {
   dossier: SlotUpdate[];
   newFields: NewDossierField[];
   livingDuplicates: LivingDuplicate[];
+  /** M7.5.125: entradas que a mensagem da equipe mostra que deixaram de valer. */
+  superseded: string[];
   ephemeral: number;
   dropped: number;
 }
@@ -150,8 +153,8 @@ export function parseTeamLearningOutput(
   livingAliases: ReadonlyMap<string, string> = new Map(),
 ): TeamLearningParse {
   const obj = json && typeof json === "object" ? (json as Record<string, unknown>) : null;
-  const empty: TeamLearningParse = { facts: [], dossier: [], newFields: [], livingDuplicates: [], ephemeral: 0, dropped: 0 };
-  if (!obj || !["fatos", "cadastro", "novos_campos", "vivo_duplicado"].some((k) => Array.isArray(obj[k]))) return { ...empty, dropped: json == null ? 0 : 1 };
+  const empty: TeamLearningParse = { facts: [], dossier: [], newFields: [], livingDuplicates: [], superseded: [], ephemeral: 0, dropped: 0 };
+  if (!obj || !["fatos", "cadastro", "novos_campos", "vivo_duplicado", "vivo_superado"].some((k) => Array.isArray(obj[k]))) return { ...empty, dropped: json == null ? 0 : 1 };
   const out = empty;
   const slots = new Map(catalog.map((s) => [s.id, s]));
   const toUpdate = (campo: unknown, valor: unknown, operacao: unknown): SlotUpdate | null => {
@@ -206,6 +209,15 @@ export function parseTeamLearningOutput(
     }
     seenEntries.add(entryId);
     out.livingDuplicates.push({ entryId, update: r["campo"] ? toUpdate(r["campo"], r["valor"], "substituir") : null });
+  }
+
+  for (const raw of arr(obj["vivo_superado"]).slice(0, TEAM_LEARNING_MAX_LIVING)) {
+    const entryId = typeof raw === "string" ? livingAliases.get(raw) : undefined;
+    if (!entryId) out.dropped += 1;
+    else if (!seenEntries.has(entryId)) {
+      seenEntries.add(entryId);
+      out.superseded.push(entryId);
+    }
   }
 
   const written = [...out.dossier.map((d) => String(d.value)), ...out.newFields.map((n) => n.value)].filter((v) => v.length >= 2).map((v) => v.toLowerCase());

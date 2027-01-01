@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2027-01-01T15:29:30.490Z";
+export const GENERATED_AT = "2027-01-01T15:45:29.085Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -6430,15 +6430,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/history.ts",
     "audience": [],
     "content_hash": "81b2a21a9c109ee311a65b28bf5ce93d"
-  },
-  {
-    "doc_key": "rule:normalizeLivingRows",
-    "kind": "rule",
-    "title": "Regra — normalizeLivingRows",
-    "content": "Normaliza as linhas lidas do banco (pura). Descarta o que não for do imóvel pedido, categoria/origem\nfora da lista fechada, frase vazia ou com segredo (defesa em\nprofundidade: uma frase aprovada nunca leva segredo ao modelo).",
-    "source_path": "src/lib/guest-ai/learning/learning.ts",
-    "audience": [],
-    "content_hash": "35ccd5c5cac79a113ef184f88ea42434"
   },
   {
     "doc_key": "rule:noShowLabel",
@@ -13675,6 +13666,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/learning/learning.ts",
     "audience": [],
     "content_hash": "bd15ca1dba958974cfd0b6472da29fae"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/learning/learning.ts:11855",
+    "kind": "rule",
+    "title": "Regra em learning.ts",
+    "content": "Normaliza as linhas lidas do banco (pura). Descarta o que não for do imóvel pedido, categoria/origem\nfora da lista fechada, frase vazia ou com segredo (defesa em\nprofundidade: uma frase aprovada nunca leva segredo ao modelo).",
+    "source_path": "src/lib/guest-ai/learning/learning.ts",
+    "audience": [],
+    "content_hash": "80fee665b56c5977dbeafeedf6ce9a5c"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/llm/gateway.server.ts:0",
