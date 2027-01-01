@@ -498,7 +498,7 @@ export async function openHumanDecision(
     const situation = subject === "entry_time" && reservation?.checkin_date && readSituation
       ? await readSituation({ reservationId: reservation.id, propertyId: conv.property_id, entryDay: reservation.checkin_date, timezone: zoneOf(prop) }).catch(() => null)
       : null;
-    const meta: DecisionMeta = { subject, reservation_id: conv.reservation_id ?? null, ask: asked?.question ?? null, asked_time: stay && !both ? time : null, situation };
+    const meta: DecisionMeta = { subject, reservation_id: conv.reservation_id ?? null, ask: asked?.question ?? null, asked_time: stay && !both ? time : null, situation, ...(asked?.lasting ? { lasting: true } : {}) };
     // uma pergunta sobre o imóvel sem respostas possíveis não vira cartão
     if (cardKind === "fact_confirmation" && !(asked?.question && asked.options)) return { opened: false, code: "invalid" };
     const conflict = kind === "early_checkin" ? sameDayDeparture === true : kind === "late_checkout" ? sameDayArrival === true : false;
@@ -990,7 +990,8 @@ export async function decideHumanDecision(
     await db.rpc("guest_ai_decision_mark_reply", { p_decision_id: d.id, p_status: "sent", p_message_id: messageId });
     await recordDecisionReply(db, { decision: d, tenantId: prop?.owner_id ?? null, intent: option.ai_intent, reply });
     // confirmação de fato: o detalhe vira aprendizado do imóvel (dúvidas frequentes, público), aprovado em nome do dono
-    if (d.kind === "fact_confirmation") {
+    // M7.5.124: só o que foi declarado duradouro; estado do momento ("sem energia") nunca vira dado do imóvel
+    if (d.kind === "fact_confirmation" && metaOf(d.options)?.lasting === true) {
       await (deps.learnFact ?? learnConfirmedFact)({
         decisionId: d.id,
         propertyId: conv.property_id,

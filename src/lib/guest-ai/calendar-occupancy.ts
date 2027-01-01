@@ -300,7 +300,7 @@ export interface PortfolioAlternative {
   meetsMinNights?: boolean;
   /**
    * Camada da busca (26/11/2026, caso Izabela): primeiro os imóveis do MESMO proprietário; os de outros proprietários
-   * da mesma conta só entram na conversa se não houver opção do mesmo proprietário ou se o hóspede recusar.
+   * da mesma conta só são lidos se o proprietário da conversa não tiver o que atende o pedido (M7.5.123).
    */
   tier?: "mesmo_proprietario" | "outro_proprietario";
   /** `true` = período exato pedido; `false` = aproximado (entrada/saída até 2 dias antes ou depois, com noites em comum). */

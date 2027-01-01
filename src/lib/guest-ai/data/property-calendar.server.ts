@@ -87,6 +87,8 @@ export function listingUrl(registered: string | null | undefined, listingId: str
  * cidade, ativos, com anúncio sincronizado, link oficial e regra de estadia conhecida (nunca sugestão cega):
  *  1) camada "mesmo_proprietario": do mesmo proprietário do imóvel da conversa, primeiro;
  *  2) camada "outro_proprietario": dos demais proprietários da conta, ordenados pela diária REAL mais parecida.
+ * GARANTIA (M7.5.123, titular, 01/01/2027): se o proprietário da conversa tem o que atende o pedido no período exato (a
+ * própria unidade ou outra dele), nenhum imóvel de outro proprietário sai daqui, nem se o hóspede recusar.
  * Em cada imóvel vale o período exato; sem ele, o aproximado (entrada/saída até 2 dias, com noites em comum, ex.:
  * 27→01 vira 28→01). Grupo maior que a capacidade cadastrada não entra. Anúncios gêmeos são o mesmo imóvel (uma
  * opção, um link). Até `PORTFOLIO_MAX_ALTERNATIVES` por camada. Erro de leitura ⇒ `null`.
@@ -149,20 +151,21 @@ async function fetchPortfolioAlternatives(
       return [];
     }
     const ids = candidates.map((p) => p.id);
+    const withOwn = [...ids, turn.propertyId];
     const approx = opts.approximate !== false && !opts.allowBelowMinNights;
     const from = approx ? addDaysPure(period.checkin, -APPROX_SHIFT_DAYS) : period.checkin;
     const to = approx ? addDaysPure(period.checkout, APPROX_SHIFT_DAYS) : period.checkout;
     const [listings, reservations, dynamic] = await Promise.all([
-      db.from("property_listing_raw_data").select(cols(LISTING_STAY_RULE_COLUMNS)).in("property_id", ids).limit(PORTFOLIO_READ_LIMITS.listings),
+      db.from("property_listing_raw_data").select(cols(LISTING_STAY_RULE_COLUMNS)).in("property_id", withOwn).limit(PORTFOLIO_READ_LIMITS.listings),
       db
         .from("property_reservations")
         .select(cols(RESERVATION_COLUMNS))
-        .in("property_id", ids)
+        .in("property_id", withOwn)
         .in("status", ["confirmed", "blocked"])
         .gt("checkout_date", from)
         .lt("checkin_date", to)
         .limit(PORTFOLIO_READ_LIMITS.reservations),
-      loadDynamicRestrictions(db, ids, from, to, new Date()),
+      loadDynamicRestrictions(db, withOwn, from, to, new Date()),
     ]);
     if (listings.error || reservations.error) return null;
     if (!readComplete(listings.data ?? [], PORTFOLIO_READ_LIMITS.listings) || !readComplete(reservations.data ?? [], PORTFOLIO_READ_LIMITS.reservations)) return null;
@@ -192,7 +195,7 @@ async function fetchPortfolioAlternatives(
         .from("properties")
         .select(cols(PORTFOLIO_DETAIL_COLUMNS))
         .eq("owner_id", turn.tenantId)
-        .in("id", listed.map((l) => l.p.id))
+        .in("id", [...listed.map((l) => l.p.id), turn.propertyId])
         .limit(PORTFOLIO_READ_LIMITS.details);
       if (det.error || !readComplete(det.data, PORTFOLIO_READ_LIMITS.details)) return null;
       amenitiesById = new Map(
@@ -207,6 +210,18 @@ async function fetchPortfolioAlternatives(
         (!req?.amenity || amenityMatches(amenitiesById?.get(p.id) ?? [], req.amenity)),
     );
     funnel.com_o_pedido = wanted.length;
+    // a própria unidade atende o pedido no período exato? (capacidade, quartos, comodidade e noites livres)
+    const ownRules = withDynamic(rulesFrom(lrows, turn.propertyId).rules, dynamic.get(turn.propertyId));
+    const ownPeriod = ownRules
+      ? assessPeriod(buildOccupancy(rrows, { propertyId: turn.propertyId, today, windowStart: from, windowEnd: to }), period, ownRules)
+      : null;
+    const ownServes =
+      !!ownPeriod &&
+      (ownPeriod.bookable === "sim" ||
+        (!!opts.allowBelowMinNights && ownPeriod.allNightsFree && ownPeriod.meetsMinNights === false && ownPeriod.withinBookingWindow !== false && period.checkin >= today)) &&
+      (party === null || (typeof own?.airbnb_guest_count === "number" && own.airbnb_guest_count >= party)) &&
+      (req?.minBedrooms == null || (own?.airbnb_bedroom_count ?? 0) >= req.minBedrooms) &&
+      (!req?.amenity || amenityMatches(amenitiesById?.get(turn.propertyId) ?? [], req.amenity));
     const found: Found[] = [];
     for (const { p, rules, url, name, listingId, channelId, occ, a, minNights: listedMin } of wanted) {
       const belowMinOnly = a.allNightsFree && a.meetsMinNights === false && a.withinBookingWindow !== false && period.checkin >= today;
@@ -272,8 +287,11 @@ async function fetchPortfolioAlternatives(
       .filter((f) => f.tier === "outro_proprietario")
       .sort((x, y) => priceGap(x) - priceGap(y) || Number(!x.exact) - Number(!y.exact) || shift(x) - shift(y) || sizeGap(x) - sizeGap(y));
     const strip = ({ channelId: _c, listingId: _l, guests: _g, rooms: _r, ...alt }: Found): PortfolioAlternative => alt;
-    opts.funnelOut?.({ ...funnel });
-    return [...sameOwner.slice(0, PORTFOLIO_MAX_ALTERNATIVES), ...others.slice(0, PORTFOLIO_MAX_ALTERNATIVES)].map(strip);
+    const ownerHasIt = ownServes || sameOwner.some((f) => f.exact);
+    const shown = [...sameOwner.slice(0, PORTFOLIO_MAX_ALTERNATIVES), ...(ownerHasIt ? [] : others.slice(0, PORTFOLIO_MAX_ALTERNATIVES))];
+    // sem item por causa da garantia, o funil não vai: ele diria que havia opção livre e não mostraria nenhuma
+    if (shown.length > 0 || others.length === 0) opts.funnelOut?.({ ...funnel });
+    return shown.map(strip);
   } catch {
     return null;
   }
