@@ -7,7 +7,7 @@
  */
 import { cityKey } from "@/lib/city-key";
 import type { RegionalReading, RegionalSource } from "@/lib/atendimento-ai.server";
-import { BUILDING_FACT_EVENT, buildingFactsEnabled, unsafeBuildingFact } from "@/lib/guest-ai/building-facts";
+import { BUILDING_FACT_EVENT, BUILDING_FACT_OWN_SCOPE, buildingFactsEnabled, unsafeBuildingFact } from "@/lib/guest-ai/building-facts";
 import { REGIONAL_DEFAULT_NEIGHBORHOODS, REGIONAL_EXTERNAL_MARK, regionalExpiresAt } from "@/lib/regional-situation";
 
 const AUTO_VALIDITY_HOURS = 6;
@@ -147,7 +147,7 @@ export async function markRegionalFromTeamMessage(p: { conversationId: string; m
       city: s.city,
       marked: s.active.map((r) => ({ kind: r.kind, aiText: r.ai_text })),
     });
-    if (reading?.state === "building") await recordBuildingFact(s, p, reading);
+    if (reading?.state === "building" || reading?.state === "property") await recordBuildingFact(s, p, reading);
     else if (reading) await apply(s, p.conversationId, reading, { origin: "team_message", messageId: p.messageId });
   } catch {
     /* silent — regional situation suggestion is non-blocking best effort */
@@ -166,7 +166,7 @@ async function recordBuildingFact(s: NonNullable<Awaited<ReturnType<typeof scope
     source: "guest_ai",
     conversationId: p.conversationId,
     propertyId: s.propertyId,
-    metadata: { kind: reading.kind, text: reading.aiText, messageId: p.messageId },
+    metadata: { kind: reading.kind, text: reading.aiText, messageId: p.messageId, ...(reading.state === "property" ? { scope: BUILDING_FACT_OWN_SCOPE } : {}) },
   });
 }
 
