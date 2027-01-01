@@ -272,7 +272,7 @@ verifica e não acessa o endereço informado. Não há valor padrão: o que não
 | `method` | `manual`, `operator`, `facial`, `document`, `pin`, `sensor`, `api` |
 | `confidence` | `confirmed`, `estimated`, `unverified` |
 | `evidence_note` | texto de até 500 caracteres |
-| `evidence_url` | endereço `https` sem usuário e senha, ou o caminho devolvido por `POST /files` para o mesmo imóvel |
+| `evidence_url` | endereço `https` sem usuário e senha, ou o caminho devolvido por `POST /files` (`purpose: "record"`) para o mesmo imóvel; o arquivo tem de existir |
 
 A resposta traz `evidence_recorded` e `evidence` (com `"source": "declared_by_api_key"`). Etapa já concluída
 (`already_done: true`) não recebe evidência e a original não muda.

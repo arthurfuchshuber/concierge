@@ -251,7 +251,8 @@ export type StayEvidence = {
   evidence_url: string | null;
 };
 
-const STORAGE_PATH = /^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)+$/;
+/** Só o destino de arquivo de REGISTRO do `POST /files`: `<imóvel>/api/<id>.<ext>`. Anexo de conversa não é evidência. */
+const STORAGE_PATH = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\/api\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(jpg|png|webp|mp4|mov|webm|m4a|mp3|ogg|pdf)$/i;
 
 /**
  * Campos opcionais do check-in e do check-out. Sem padrão: o que não veio fica `null` ("não informado"), nunca
@@ -266,11 +267,11 @@ export function stayEvidenceFields(body: Record<string, unknown>): StayEvidence 
     evidence_url: optionalTextField(body["evidence_url"], "evidence_url", EVIDENCE_URL_MAX),
   };
   const url = evidence.evidence_url;
-  if (url !== null && !isHttpsUrl(url) && !(STORAGE_PATH.test(url) && !url.split("/").includes(".."))) throw new ApiInputError(EVIDENCE_URL_ERROR);
+  if (url !== null && !isHttpsUrl(url) && !STORAGE_PATH.test(url)) throw new ApiInputError(EVIDENCE_URL_ERROR);
   return Object.values(evidence).some((v) => v !== null) ? evidence : null;
 }
 
-const EVIDENCE_URL_ERROR = 'O campo "evidence_url" aceita um endereço https sem usuário e senha, ou o caminho de um arquivo do próprio imóvel enviado por POST /files.';
+const EVIDENCE_URL_ERROR = 'O campo "evidence_url" aceita um endereço https sem usuário e senha, ou o caminho que o POST /files (purpose "record") devolveu para o mesmo imóvel.';
 
 function isHttpsUrl(value: string): boolean {
   if (!/^https:\/\/[^\s]+$/i.test(value)) return false;
@@ -283,16 +284,26 @@ function isHttpsUrl(value: string): boolean {
   }
 }
 
-/** Caminho de arquivo só vale dentro da pasta do imóvel da própria reserva; conferido antes de confirmar a etapa. */
-function assertEvidenceFile(evidence: StayEvidence | null, propertyId: string): void {
+export type FileExists = (bucket: string, folder: string, name: string) => Promise<boolean>;
+
+const storageFileExists: FileExists = async (bucket, folder, name) => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.storage.from(bucket).list(folder, { search: name, limit: 10 });
+  if (error) throw new Error("public-api read failed");
+  return (data ?? []).some((file) => file.name === name);
+};
+
+/** Caminho de arquivo: do imóvel da própria reserva e realmente enviado; conferido antes de confirmar a etapa. */
+async function assertEvidenceFile(evidence: StayEvidence | null, propertyId: string, exists: FileExists): Promise<void> {
   const url = evidence?.evidence_url;
-  if (url && !isHttpsUrl(url) && !url.startsWith(`${propertyId}/`)) throw new ApiInputError(EVIDENCE_URL_ERROR);
+  if (!url || isHttpsUrl(url)) return;
+  const name = url.slice(url.lastIndexOf("/") + 1);
+  if (!url.startsWith(`${propertyId}/api/`) || !(await exists("reservation-records", `${propertyId}/api`, name))) throw new ApiInputError(EVIDENCE_URL_ERROR);
 }
 
 /** Confirma o check-in ou o check-out do hóspede pela MESMA rotina da tela (travas, avisos e idempotência dela). */
-export async function confirmStayStep(db: ApiDb, caller: ApiCaller, visible: string[], reservationId: string, step: "checkin" | "checkout", evidence: StayEvidence | null = null) {
+export async function confirmStayStep(db: ApiDb, caller: ApiCaller, visible: string[], reservationId: string, step: "checkin" | "checkout", evidence: StayEvidence | null = null, fileExists: FileExists = storageFileExists) {
   const stay = await stayOfReservation(db, visible, reservationId);
-  assertEvidenceFile(evidence, stay.propertyId);
   if (stay.checkin?.["status"] === "no_show") throw new ApiRuleError(NO_SHOW);
   if (!stay.checkinDate || todayIso() < stay.checkinDate) {
     throw new ApiRuleError(step === "checkin" ? "O check-in só pode ser confirmado a partir da data de entrada." : "O check-out só pode ser confirmado depois que a estadia começa.");
@@ -302,6 +313,7 @@ export async function confirmStayStep(db: ApiDb, caller: ApiCaller, visible: str
   // Só a confirmação nova grava a declaração: etapa já concluída nunca recebe nem troca evidência.
   let recorded = false;
   const declared = evidence ? { ...evidence, evidence_source: EVIDENCE_SOURCE } : {};
+  if (!alreadyDone) await assertEvidenceFile(evidence, stay.propertyId, fileExists);
   if (!alreadyDone) {
     const res = (await advance(db, { ...stayKeys(stay, card ?? stay.checkin), from: step === "checkin" ? "checkin" : "stay" })) as { alreadyDone?: boolean };
     alreadyDone = res.alreadyDone === true;

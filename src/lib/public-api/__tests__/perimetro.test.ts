@@ -16,6 +16,8 @@ import { confirmStayStep, stayEvidenceFields } from "../write.server";
 const P1 = "11111111-1111-4111-8111-111111111111";
 const P2 = "22222222-2222-4222-8222-222222222222";
 const RES = "33333333-3333-4333-8333-333333333333";
+const FILE = "44444444-4444-4444-8444-444444444444.jpg";
+const exists = vi.fn(async (_bucket: string, _folder: string, name: string) => name === FILE);
 const caller = { ownerId: "owner", keyId: "key", scopes: ["reservations:write"], propertyIds: null } as unknown as ApiCaller;
 
 function db(cards: Array<Record<string, unknown>> = []) {
@@ -44,6 +46,7 @@ function db(cards: Array<Record<string, unknown>> = []) {
 beforeEach(() => {
   audit.write.mockClear();
   screen.advance.mockClear();
+  exists.mockClear();
   screen.advance.mockResolvedValue({ ok: true });
 });
 
@@ -70,12 +73,18 @@ describe("evidência no check-in e no check-out", () => {
       { evidence_url: "http://exemplo.com/a.jpg" },
       { evidence_url: "https://user:senha@exemplo.com/a.jpg" },
       { evidence_url: `${P1}/../${P2}/a.jpg` },
+      // fora do formato de arquivo de registro do POST /files
+      { evidence_url: `${P1}/a.jpg` },
+      { evidence_url: `${P1}/api/sub/${FILE}` },
+      // anexo de conversa
+      { evidence_url: `${P1}/${RES}/staff-${FILE}` },
     ]) expect(() => stayEvidenceFields(body), JSON.stringify(body)).toThrow();
   });
 
   it("confirmação nova grava a declaração no registro e a devolve marcada como declarada", async () => {
-    const evidence = stayEvidenceFields({ method: "document", confidence: "estimated", evidence_note: "portaria", evidence_url: `${P1}/api/a.jpg` });
-    const out = await confirmStayStep(db(), caller, [P1], RES, "checkin", evidence);
+    const evidence = stayEvidenceFields({ method: "document", confidence: "estimated", evidence_note: "portaria", evidence_url: `${P1}/api/${FILE}` });
+    const out = await confirmStayStep(db(), caller, [P1], RES, "checkin", evidence, exists);
+    expect(exists).toHaveBeenCalledWith("reservation-records", `${P1}/api`, FILE);
     expect(out).toMatchObject({ already_done: false, evidence_recorded: true, evidence: { method: "document", confidence: "estimated", source: "declared_by_api_key" } });
     expect(audit.write.mock.calls[0]![1]).toMatchObject({ action: "stay_checkin_confirm", metadata: { key_id: "key", propertyId: P1, method: "document", evidence_note: "portaria", evidence_source: "declared_by_api_key" } });
   });
@@ -101,9 +110,12 @@ describe("evidência no check-in e no check-out", () => {
     expect(audit.write).not.toHaveBeenCalled();
   });
 
-  it("arquivo de outro imóvel é recusado antes de confirmar a etapa", async () => {
-    await expect(confirmStayStep(db(), caller, [P1], RES, "checkin", stayEvidenceFields({ evidence_url: `${P2}/api/a.jpg` }))).rejects.toThrow(/evidence_url/);
+  it("arquivo de outro imóvel ou que nunca foi enviado é recusado antes de confirmar a etapa", async () => {
+    for (const url of [`${P2}/api/${FILE}`, `${P1}/api/55555555-5555-4555-8555-555555555555.jpg`]) {
+      await expect(confirmStayStep(db(), caller, [P1], RES, "checkin", stayEvidenceFields({ evidence_url: url }), exists)).rejects.toThrow(/evidence_url/);
+    }
     expect(screen.advance).not.toHaveBeenCalled();
+    expect(audit.write).not.toHaveBeenCalled();
   });
 
   it("falha ao gravar o registro não é anunciada como gravada", async () => {

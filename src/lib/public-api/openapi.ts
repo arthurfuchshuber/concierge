@@ -41,7 +41,7 @@ for (const step of ["checkin", "checkout"]) {
       method: { type: "string", enum: ["manual", "operator", "facial", "document", "pin", "sensor", "api"] },
       confidence: { type: "string", enum: ["confirmed", "estimated", "unverified"] },
       evidence_note: { type: "string", maxLength: 500 },
-      evidence_url: { type: "string", maxLength: 1000, description: "Endereço https sem usuário e senha, ou caminho devolvido por POST /files para o mesmo imóvel." },
+      evidence_url: { type: "string", maxLength: 1000, description: "Endereço https sem usuário e senha, ou caminho devolvido por POST /files (purpose record) para o mesmo imóvel." },
     },
   };
 }
