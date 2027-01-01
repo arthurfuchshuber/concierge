@@ -572,7 +572,8 @@ describe("travas de arquitetura", () => {
 
   it("toda rota v1 passa pela casca única e está no registro único, com o mesmo método e a mesma permissão", () => {
     const dirRoutes = join(process.cwd(), "src/routes/api/public");
-    const routes = readdirSync(dirRoutes).filter((f) => f.startsWith("v1."));
+    // `v1.$.ts` não é um recurso: é a resposta 404 em JSON de endereço que não existe (perimetro.test.ts).
+    const routes = readdirSync(dirRoutes).filter((f) => f.startsWith("v1.") && f !== "v1.$.ts");
     // Elástico: rota sem registro, ou registro sem rota, quebra aqui. Não há lista escrita à mão neste teste.
     expect(routes.sort()).toEqual([...new Set(API_RESOURCES.map((r) => routeFileOf(r.path)))].sort());
     for (const f of routes) {

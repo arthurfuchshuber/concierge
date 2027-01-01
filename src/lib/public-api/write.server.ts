@@ -13,7 +13,7 @@
  * Toda escrita vai para a trilha de auditoria com a chave que a fez.
  */
 import type { ApiCaller, ApiDb } from "./auth.server";
-import { ApiInputError, ApiNotFoundError, ApiRuleError, moneyFieldCents, requireScope, todayIso } from "./handler.server";
+import { ApiInputError, ApiNotFoundError, ApiRuleError, moneyFieldCents, requireScope, todayIso, enumField, optionalTextField } from "./handler.server";
 import { isSecretLabel, listingDraft } from "./listing-fields";
 import { cleaningStatusOf, LEDGER_COLUMNS, projectLedgerEntry, projectTask, TASK_COLUMNS, TASK_FINANCE_COLUMNS } from "./projections";
 import { apiFieldDef, isProtectedField } from "./property-fields";
@@ -95,9 +95,9 @@ export async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-export async function audit(caller: ApiCaller, action: string, recordId: string, extra: Record<string, unknown>, table = "property_reservations") {
+export async function audit(caller: ApiCaller, action: string, recordId: string, extra: Record<string, unknown>, table = "property_reservations"): Promise<boolean> {
   const { writeAuditLog } = await import("@/lib/audit-log.server");
-  await writeAuditLog("public-api", {
+  return writeAuditLog("public-api", {
     action,
     user_id: caller.ownerId,
     table_name: table,
@@ -237,20 +237,78 @@ async function advance(db: ApiDb, input: Record<string, unknown>) {
   return guarded(() => runAdvanceArrival(db as never, input as never, { byUserId: null, origin: "api" }));
 }
 
+export const STAY_METHODS = ["manual", "operator", "facial", "document", "pin", "sensor", "api"] as const;
+export const STAY_CONFIDENCES = ["confirmed", "estimated", "unverified"] as const;
+export const EVIDENCE_NOTE_MAX = 500;
+export const EVIDENCE_URL_MAX = 1000;
+/** Quem afirma é o integrador dono da chave: o sistema registra a declaração, não a verifica. */
+export const EVIDENCE_SOURCE = "declared_by_api_key";
+
+export type StayEvidence = {
+  method: (typeof STAY_METHODS)[number] | null;
+  confidence: (typeof STAY_CONFIDENCES)[number] | null;
+  evidence_note: string | null;
+  evidence_url: string | null;
+};
+
+const STORAGE_PATH = /^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)+$/;
+
+/**
+ * Campos opcionais do check-in e do check-out. Sem padrão: o que não veio fica `null` ("não informado"), nunca
+ * "confirmado". Nenhum campo informado = `null`. O endereço não é acessado pelo sistema.
+ */
+export function stayEvidenceFields(body: Record<string, unknown>): StayEvidence | null {
+  const optional = <T>(name: string, read: (value: unknown) => T): T | null => (body[name] == null || body[name] === "" ? null : read(body[name]));
+  const evidence: StayEvidence = {
+    method: optional("method", (v) => enumField(v, "method", STAY_METHODS)),
+    confidence: optional("confidence", (v) => enumField(v, "confidence", STAY_CONFIDENCES)),
+    evidence_note: optionalTextField(body["evidence_note"], "evidence_note", EVIDENCE_NOTE_MAX),
+    evidence_url: optionalTextField(body["evidence_url"], "evidence_url", EVIDENCE_URL_MAX),
+  };
+  const url = evidence.evidence_url;
+  if (url !== null && !isHttpsUrl(url) && !(STORAGE_PATH.test(url) && !url.split("/").includes(".."))) throw new ApiInputError(EVIDENCE_URL_ERROR);
+  return Object.values(evidence).some((v) => v !== null) ? evidence : null;
+}
+
+const EVIDENCE_URL_ERROR = 'O campo "evidence_url" aceita um endereço https sem usuário e senha, ou o caminho de um arquivo do próprio imóvel enviado por POST /files.';
+
+function isHttpsUrl(value: string): boolean {
+  if (!/^https:\/\/[^\s]+$/i.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    /* silent — not a URL, the caller tries it as a storage path */
+    return false;
+  }
+}
+
+/** Caminho de arquivo só vale dentro da pasta do imóvel da própria reserva; conferido antes de confirmar a etapa. */
+function assertEvidenceFile(evidence: StayEvidence | null, propertyId: string): void {
+  const url = evidence?.evidence_url;
+  if (url && !isHttpsUrl(url) && !url.startsWith(`${propertyId}/`)) throw new ApiInputError(EVIDENCE_URL_ERROR);
+}
+
 /** Confirma o check-in ou o check-out do hóspede pela MESMA rotina da tela (travas, avisos e idempotência dela). */
-export async function confirmStayStep(db: ApiDb, caller: ApiCaller, visible: string[], reservationId: string, step: "checkin" | "checkout") {
+export async function confirmStayStep(db: ApiDb, caller: ApiCaller, visible: string[], reservationId: string, step: "checkin" | "checkout", evidence: StayEvidence | null = null) {
   const stay = await stayOfReservation(db, visible, reservationId);
+  assertEvidenceFile(evidence, stay.propertyId);
   if (stay.checkin?.["status"] === "no_show") throw new ApiRuleError(NO_SHOW);
   if (!stay.checkinDate || todayIso() < stay.checkinDate) {
     throw new ApiRuleError(step === "checkin" ? "O check-in só pode ser confirmado a partir da data de entrada." : "O check-out só pode ser confirmado depois que a estadia começa.");
   }
   const card = step === "checkin" ? stay.checkin : stay.checkout;
   let alreadyDone = stageDone(card);
+  // Só a confirmação nova grava a declaração: etapa já concluída nunca recebe nem troca evidência.
+  let recorded = false;
+  const declared = evidence ? { ...evidence, evidence_source: EVIDENCE_SOURCE } : {};
   if (!alreadyDone) {
     const res = (await advance(db, { ...stayKeys(stay, card ?? stay.checkin), from: step === "checkin" ? "checkin" : "stay" })) as { alreadyDone?: boolean };
     alreadyDone = res.alreadyDone === true;
     if (!alreadyDone) {
-      await audit(caller, step === "checkin" ? "stay_checkin_confirm" : "stay_checkout_confirm", reservationId, { metadata: { propertyId: stay.propertyId } }, "guest_arrival_status");
+      await audit(caller, step === "checkin" ? "stay_checkin_confirm" : "stay_checkout_confirm", reservationId, { metadata: { propertyId: stay.propertyId, ...declared } }, "guest_arrival_status").then(
+        (written) => (recorded = written && evidence !== null),
+      );
     }
   }
   const after = await stayOfReservation(db, visible, reservationId);
@@ -260,6 +318,8 @@ export async function confirmStayStep(db: ApiDb, caller: ApiCaller, visible: str
     checkin_confirmed: stageDone(after.checkin),
     checkout_confirmed: stageDone(after.checkout),
     already_done: alreadyDone,
+    evidence_recorded: recorded,
+    evidence: recorded ? { ...evidence!, source: EVIDENCE_SOURCE } : null,
   };
 }
 
