@@ -137,6 +137,7 @@ import { Route as ApiPublicV1FinanceEntriesRouteImport } from './routes/api/publ
 import { Route as ApiPublicV1FinanceOwnersRouteImport } from './routes/api/public/v1.finance.owners'
 import { Route as ApiPublicV1OperationsBoardRouteImport } from './routes/api/public/v1.operations.board'
 import { Route as ApiPublicV1PayoutsSummaryRouteImport } from './routes/api/public/v1.payouts.summary'
+import { Route as ApiPublicV1ReservationsIdRouteImport } from './routes/api/public/v1.reservations.$id'
 import { Route as ApiPublicV1StakeholdersIdRouteImport } from './routes/api/public/v1.stakeholders.$id'
 import { Route as ApiPublicV1StatementImportRouteImport } from './routes/api/public/v1.statement.import'
 import { Route as ApiPublicV1StatementSummaryRouteImport } from './routes/api/public/v1.statement.summary'
@@ -854,6 +855,12 @@ const ApiPublicV1PayoutsSummaryRoute =
     path: '/api/public/v1/payouts/summary',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicV1ReservationsIdRoute =
+  ApiPublicV1ReservationsIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => ApiPublicV1ReservationsRoute,
+  } as any)
 const ApiPublicV1StakeholdersIdRoute =
   ApiPublicV1StakeholdersIdRouteImport.update({
     id: '/$id',
@@ -933,15 +940,15 @@ const ApiPublicV1PropertiesIdFieldsRoute =
   } as any)
 const ApiPublicV1ReservationsIdCheckinRoute =
   ApiPublicV1ReservationsIdCheckinRouteImport.update({
-    id: '/$id/checkin',
-    path: '/$id/checkin',
-    getParentRoute: () => ApiPublicV1ReservationsRoute,
+    id: '/checkin',
+    path: '/checkin',
+    getParentRoute: () => ApiPublicV1ReservationsIdRoute,
   } as any)
 const ApiPublicV1ReservationsIdCheckoutRoute =
   ApiPublicV1ReservationsIdCheckoutRouteImport.update({
-    id: '/$id/checkout',
-    path: '/$id/checkout',
-    getParentRoute: () => ApiPublicV1ReservationsRoute,
+    id: '/checkout',
+    path: '/checkout',
+    getParentRoute: () => ApiPublicV1ReservationsIdRoute,
   } as any)
 const ApiPublicWebhooksFiscalConnectionIdSecretRoute =
   ApiPublicWebhooksFiscalConnectionIdSecretRouteImport.update({
@@ -1078,6 +1085,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
   '/api/public/v1/operations/board': typeof ApiPublicV1OperationsBoardRoute
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
+  '/api/public/v1/reservations/$id': typeof ApiPublicV1ReservationsIdRouteWithChildren
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/statement/import': typeof ApiPublicV1StatementImportRoute
   '/api/public/v1/statement/summary': typeof ApiPublicV1StatementSummaryRoute
@@ -1220,6 +1228,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
   '/api/public/v1/operations/board': typeof ApiPublicV1OperationsBoardRoute
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
+  '/api/public/v1/reservations/$id': typeof ApiPublicV1ReservationsIdRouteWithChildren
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/statement/import': typeof ApiPublicV1StatementImportRoute
   '/api/public/v1/statement/summary': typeof ApiPublicV1StatementSummaryRoute
@@ -1367,6 +1376,7 @@ export interface FileRoutesById {
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
   '/api/public/v1/operations/board': typeof ApiPublicV1OperationsBoardRoute
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
+  '/api/public/v1/reservations/$id': typeof ApiPublicV1ReservationsIdRouteWithChildren
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/statement/import': typeof ApiPublicV1StatementImportRoute
   '/api/public/v1/statement/summary': typeof ApiPublicV1StatementSummaryRoute
@@ -1514,6 +1524,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/finance/owners'
     | '/api/public/v1/operations/board'
     | '/api/public/v1/payouts/summary'
+    | '/api/public/v1/reservations/$id'
     | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/statement/import'
     | '/api/public/v1/statement/summary'
@@ -1656,6 +1667,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/finance/owners'
     | '/api/public/v1/operations/board'
     | '/api/public/v1/payouts/summary'
+    | '/api/public/v1/reservations/$id'
     | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/statement/import'
     | '/api/public/v1/statement/summary'
@@ -1802,6 +1814,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/finance/owners'
     | '/api/public/v1/operations/board'
     | '/api/public/v1/payouts/summary'
+    | '/api/public/v1/reservations/$id'
     | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/statement/import'
     | '/api/public/v1/statement/summary'
@@ -2811,6 +2824,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1PayoutsSummaryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/reservations/$id': {
+      id: '/api/public/v1/reservations/$id'
+      path: '/$id'
+      fullPath: '/api/public/v1/reservations/$id'
+      preLoaderRoute: typeof ApiPublicV1ReservationsIdRouteImport
+      parentRoute: typeof ApiPublicV1ReservationsRoute
+    }
     '/api/public/v1/stakeholders/$id': {
       id: '/api/public/v1/stakeholders/$id'
       path: '/$id'
@@ -2904,17 +2924,17 @@ declare module '@tanstack/react-router' {
     }
     '/api/public/v1/reservations/$id/checkin': {
       id: '/api/public/v1/reservations/$id/checkin'
-      path: '/$id/checkin'
+      path: '/checkin'
       fullPath: '/api/public/v1/reservations/$id/checkin'
       preLoaderRoute: typeof ApiPublicV1ReservationsIdCheckinRouteImport
-      parentRoute: typeof ApiPublicV1ReservationsRoute
+      parentRoute: typeof ApiPublicV1ReservationsIdRoute
     }
     '/api/public/v1/reservations/$id/checkout': {
       id: '/api/public/v1/reservations/$id/checkout'
-      path: '/$id/checkout'
+      path: '/checkout'
       fullPath: '/api/public/v1/reservations/$id/checkout'
       preLoaderRoute: typeof ApiPublicV1ReservationsIdCheckoutRouteImport
-      parentRoute: typeof ApiPublicV1ReservationsRoute
+      parentRoute: typeof ApiPublicV1ReservationsIdRoute
     }
     '/api/public/webhooks/fiscal/$connectionId/$secret': {
       id: '/api/public/webhooks/fiscal/$connectionId/$secret'
@@ -3169,17 +3189,31 @@ const ApiPublicV1PropertiesRouteWithChildren =
     ApiPublicV1PropertiesRouteChildren,
   )
 
-interface ApiPublicV1ReservationsRouteChildren {
+interface ApiPublicV1ReservationsIdRouteChildren {
   ApiPublicV1ReservationsIdCheckinRoute: typeof ApiPublicV1ReservationsIdCheckinRoute
   ApiPublicV1ReservationsIdCheckoutRoute: typeof ApiPublicV1ReservationsIdCheckoutRoute
 }
 
-const ApiPublicV1ReservationsRouteChildren: ApiPublicV1ReservationsRouteChildren =
+const ApiPublicV1ReservationsIdRouteChildren: ApiPublicV1ReservationsIdRouteChildren =
   {
     ApiPublicV1ReservationsIdCheckinRoute:
       ApiPublicV1ReservationsIdCheckinRoute,
     ApiPublicV1ReservationsIdCheckoutRoute:
       ApiPublicV1ReservationsIdCheckoutRoute,
+  }
+
+const ApiPublicV1ReservationsIdRouteWithChildren =
+  ApiPublicV1ReservationsIdRoute._addFileChildren(
+    ApiPublicV1ReservationsIdRouteChildren,
+  )
+
+interface ApiPublicV1ReservationsRouteChildren {
+  ApiPublicV1ReservationsIdRoute: typeof ApiPublicV1ReservationsIdRouteWithChildren
+}
+
+const ApiPublicV1ReservationsRouteChildren: ApiPublicV1ReservationsRouteChildren =
+  {
+    ApiPublicV1ReservationsIdRoute: ApiPublicV1ReservationsIdRouteWithChildren,
   }
 
 const ApiPublicV1ReservationsRouteWithChildren =

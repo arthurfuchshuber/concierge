@@ -5,6 +5,7 @@
  * `insert`, `update`, `upsert` nem `delete`.
  */
 import { apiPersonId, type ApiCaller, type ApiDb } from "./auth.server";
+import { ApiNotFoundError } from "./handler.server";
 import { scopeOfInstitution } from "@/lib/bank-scope";
 import { byListing, fetchListingEarnings, groupEarnings, sumEarnings, type Earnings, type EarningsRow } from "@/lib/listing-earnings";
 import {
@@ -369,6 +370,25 @@ export async function readReservations(db: ApiDb, propertyIds: string[], q: Rese
     data: page.map((r) => projectReservation(r, { finance, hosts: hosts?.get(String(r["property_id"])) })),
     hasMore: rows.length > q.limit,
   };
+}
+
+/** Uma reserva de hóspede pelo id, com o MESMO recorte da lista. Fora dos imóveis da chave = mesmo 404. */
+export async function readReservationById(db: ApiDb, propertyIds: string[], id: string, finance: boolean, ownerId: string) {
+  if (propertyIds.length === 0) throw new ApiNotFoundError("Reserva não encontrada.");
+  const columns = finance ? `${RESERVATION_COLUMNS}, ${RESERVATION_FINANCE_COLUMNS}` : RESERVATION_COLUMNS;
+  const { data, error } = await db
+    .from("property_reservations")
+    .select(columns)
+    .eq("id", id)
+    .in("property_id", propertyIds)
+    .in("source", ["airbnb", "channex"])
+    .in("status", ["confirmed", "cancelled"])
+    .maybeSingle();
+  if (error) throw new Error("public-api read failed");
+  const row = data as Row | null;
+  if (!row) throw new ApiNotFoundError("Reserva não encontrada.");
+  const hosts = finance ? await readPropertyHosts(db, ownerId, [String(row["property_id"])]) : null;
+  return projectReservation(row, { finance, hosts: hosts?.get(String(row["property_id"])) });
 }
 
 /** Vai junto das reservas com valores, para quem lê a API não os somar como faturamento (27/12/2026). */
