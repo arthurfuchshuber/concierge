@@ -17,7 +17,7 @@
  * mesmo RLS. Não existe caminho de escrita paralelo.
  */
 import type { AssistantAsk, AssistantSource, PendingAction } from "@/lib/assistant-types";
-import { requiresExplicitConfirmation } from "@/lib/assistant-types";
+import { requiresExplicitConfirmation, tapRequired } from "@/lib/assistant-types";
 import { TURN_STILL_RUNNING, type AssistantAskData, type AssistantEvent } from "@/lib/assistant-run.shared";
 import type { TurnLease as Lease } from "@/lib/assistant/turn-lease.server";
 import { PERSONA } from "@/lib/assistant/persona";
@@ -444,12 +444,15 @@ export async function runAssistantTurn(params: {
     // A ação preparada que vale é a deixada por uma ferramenta que respondeu NO PRAZO: uma que estourou o prazo e
     // terminou depois não pode pôr um cartão de confirmação na tela sem o modelo saber dele.
     let acceptedPrepared: PendingAction | null = null;
+    // mensagens de terceiros lidas neste turno ⇒ o que for preparado espera o toque da pessoa
+    const externalText = { read: false };
     const panelTools = buildAssistantTools({
       supabase: params.supabase as never,
       userId,
       propertyIds,
       prepared,
       attachment: data.attachment ?? null,
+      externalText,
     });
     const baseTools = [
       ...panelTools,
@@ -674,7 +677,7 @@ export async function runAssistantTurn(params: {
       userMessageId,
       answer,
       sources,
-      pendingAction: cardWithOwner(acceptedPrepared, owners),
+      pendingAction: tapRequired(cardWithOwner(acceptedPrepared, owners), externalText.read),
       superseded: [...superseded],
       meta: {
         ...(await accountStamp(account)),
