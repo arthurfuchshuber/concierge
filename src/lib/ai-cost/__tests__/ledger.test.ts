@@ -32,7 +32,7 @@ const input = (over: Partial<AttemptOpenInput> = {}): AttemptOpenInput => ({
 
 describe("origens e contexto do custo", () => {
   it("lista fechada, cada origem com domínio; só a IA de atendimento entra no orçamento existente", () => {
-    expect(Object.keys(AI_COST_ORIGINS).length).toBe(23);
+    expect(Object.keys(AI_COST_ORIGINS).length).toBe(24);
     expect(
       isAiCostOrigin("guest_reply.generation") &&
         !isAiCostOrigin("qualquer.coisa") &&
@@ -47,6 +47,7 @@ describe("origens e contexto do custo", () => {
       "guest_reply.decision_topic",
       "guest_reply.generation",
       "guest_reply.ops_signals",
+      "guest_reply.surroundings",
       "incident.detection",
       "learning.resolved_conversation",
       "learning.team_message",

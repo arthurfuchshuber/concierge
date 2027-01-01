@@ -20,6 +20,8 @@ export const EXTERNAL_TOOLS: ReadonlySet<string> = new Set([
   "calculate_property_distance",
   "get_transit_route",
 ]);
+/** M7.5.126 · consultas internas que registram SÓ o uso e a contagem (para conferir em uso real), nunca o conteúdo. */
+export const COUNTED_TOOLS: ReadonlySet<string> = new Set(["consultar_imovel_portfolio", "consultar_conversas_do_hospede", "consultar_relatos_do_entorno"]);
 export const TOOL_RESULT_RECORD_CHARS = 1_500;
 
 const OMITTED = "omitido";
@@ -149,6 +151,11 @@ export function toolUseSources(result: string): string[] {
 }
 
 export function toolUseMetadata(i: ToolUseInput): Record<string, unknown> {
+  if (COUNTED_TOOLS.has(i.tool)) {
+    const r = parse(i.result) as { itens?: unknown; mensagens?: unknown } | null;
+    const list = Array.isArray(r?.itens) ? r.itens : Array.isArray(r?.mensagens) ? r.mensagens : null;
+    return { tool: i.tool, consulted_at: i.at.toISOString(), state: toolUseState(i), error: i.error, latency_ms: i.latencyMs, delivered_to_model: i.delivered, ...(list ? { result_count: list.length } : {}), correlation: i.suggestionId, contract_version: 1 };
+  }
   const terms = i.privateTerms ?? [];
   const p = parse(i.result);
   const state = toolUseState(i);
@@ -174,7 +181,7 @@ export function toolUseMetadata(i: ToolUseInput): Record<string, unknown> {
 }
 
 export async function recordToolUse(i: ToolUseInput): Promise<void> {
-  if (!EXTERNAL_TOOLS.has(i.tool)) return;
+  if (!EXTERNAL_TOOLS.has(i.tool) && !COUNTED_TOOLS.has(i.tool)) return;
   try {
     const { logSystemEvent } = await import("@/lib/audit/events.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

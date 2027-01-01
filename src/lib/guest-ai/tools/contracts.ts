@@ -16,6 +16,7 @@
  *    estimativa em trânsito normal, nunca compromisso de horário; antes: tempo só se o hóspede insistir, e o
  *    sistema não tem como estimá-lo com segurança).
  */
+import type { SurroundingsReport } from "@/lib/guest-ai/surroundings";
 import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import type { LlmToolSpec } from "@/lib/guest-ai/llm/contracts";
 import type { PortfolioFunnel } from "@/lib/guest-ai/portfolio-funnel";
@@ -43,6 +44,8 @@ export interface GuestToolContext {
   portfolioUnit?: ((q: { name: string; checkin: string | null; checkout: string | null }, signal: AbortSignal) => Promise<PortfolioUnitResult | null>) | null;
   /** M7.5.126 · o que esta pessoa já conversou conosco em outras estadias. Ausente ⇒ a ferramenta não é oferecida. */
   pastConversations?: ((signal: AbortSignal) => Promise<PastConversations | null>) | null;
+  /** M7.5.126 · o que se soube há pouco sobre o entorno em outras conversas. Ausente ⇒ a ferramenta não é oferecida. */
+  surroundings?: ((signal: AbortSignal) => Promise<{ reports: readonly SurroundingsReport[]; partial: boolean } | null>) | null;
   /** M7.5.127 · ponto de outra acomodação da conta pelo nome (fica no servidor). Ausente ⇒ o destino é só texto. */
   ownPlace?: ((destination: string, signal: AbortSignal) => Promise<{ lat: number; lng: number } | "sem_ponto" | null>) | null;
   /** M7.5.82 · porta de leitura do anúncio de uma opção já oferecida. Ausente ⇒ `read_listing` não é oferecida. */
