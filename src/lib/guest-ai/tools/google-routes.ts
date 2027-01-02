@@ -178,7 +178,7 @@ export const calculatePropertyDistance: GuestTool<DistanceArgs> = {
   spec: {
     name: "calculate_property_distance",
     description:
-      "Calcula a distância REAL de trajeto (Google Maps) da porta do imóvel do hóspede até um destino, com o tempo estimado do Google a pé e de carro. Para outra acomodação nossa, passe o nome dela como veio: o endereço é resolvido por dentro e nunca é preciso pedi-lo. Use antes de citar metros, quilômetros ou quanto tempo leva até um lugar que não veio com distância. Devolve distância, modalidade sugerida (a pé até 1 km; acima, de carro) e os tempos; o tempo é estimativa em condições normais de trânsito e deve ser apresentado assim.",
+      "Calcula a distância REAL de trajeto (Google Maps) da porta do imóvel do hóspede até um destino, com o tempo estimado do Google a pé e de carro. Para outra acomodação nossa, passe o nome dela como veio: o endereço é resolvido por dentro e nunca é preciso pedi-lo. Use antes de citar metros, quilômetros ou quanto tempo leva até um lugar que não veio com distância. Devolve distância, modalidade sugerida (a pé até 1 km; acima, de carro) e os tempos; o tempo é aproximado: diga \"cerca de\", sem frase sobre trânsito.",
     parameters: {
       type: "object",
       properties: {
@@ -220,7 +220,7 @@ export const calculatePropertyDistance: GuestTool<DistanceArgs> = {
       duracao_texto: route.duration_text,
       duracao_a_pe: formatDuration(route.walkSeconds),
       duracao_carro: formatDuration(route.driveSeconds),
-      observacao_tempo: "estimativa do Google em condições normais de trânsito",
+      observacao_tempo: "estimativa do Google: ao falar, basta cerca de",
     };
   },
 };
