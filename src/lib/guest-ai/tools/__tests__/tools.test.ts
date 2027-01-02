@@ -268,7 +268,7 @@ describe("(b) Places e rotas reais (transporte falso)", () => {
       duracao_texto: "8 min",
       duracao_a_pe: "8 min",
       duracao_carro: null,
-      observacao_tempo: "estimativa do Google em condições normais de trânsito",
+      observacao_tempo: "estimativa do Google: ao falar, basta cerca de",
     });
     // a pé + de carro (o tempo de carro também é oferecido quando a distância é pedida)
     expect(near.calls).toHaveLength(2);
@@ -290,7 +290,7 @@ describe("(b) Places e rotas reais (transporte falso)", () => {
       duracao_texto: "25 min",
       duracao_a_pe: null,
       duracao_carro: "25 min",
-      observacao_tempo: "estimativa do Google em condições normais de trânsito",
+      observacao_tempo: "estimativa do Google: ao falar, basta cerca de",
     });
     // destino sem a cidade recebe a cidade do imóvel (evita homônimo)
     expect(JSON.parse(far.calls[0]!.body!).destinations[0].waypoint.address).toBe(
