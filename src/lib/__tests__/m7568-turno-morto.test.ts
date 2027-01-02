@@ -220,6 +220,23 @@ describe.each(["airbnb", "guide"] as const)("turno morto · %s", (surface) => {
     expect(h.queue).toHaveLength(1);
   });
 
+  it("M7.5.132: aguardando a equipe, sem ninguém nela, a geração morta é retomada e o hóspede recebe resposta", async () => {
+    seed(surface, { conv: { status: "needs_human" } });
+    expect(await sweep(5)).toMatchObject({ resumed: 1, failed: 0 });
+    await deliver();
+    expect(sent()).toBe(1);
+  });
+
+  it.each([
+    ["alguém da equipe assumiu", { conv: { status: "needs_human", assigned_to: "u" } }],
+    ["não houve geração (pode ser uma trava que calou de propósito)", { conv: { status: "needs_human" }, gens: [] }],
+    ["o assunto foi resolvido", { conv: { status: "resolved" } }],
+  ])("M7.5.132: aguardando a equipe e %s: não retoma", async (_n, o) => {
+    seed(surface, o);
+    await sweep(6);
+    expect(h.queue).toHaveLength(0);
+  });
+
   it("disparo original que chega depois da retomada sai em silêncio", async () => {
     seed(surface, { gens: [] });
     await sweep(6);
@@ -381,7 +398,6 @@ describe.each(["airbnb", "guide"] as const)("turno morto · %s", (surface) => {
   it.each([
     ["pausa vigente", { ai_paused: true, paused_until: at(60) }],
     ["alguém assumiu", { status: "assigned", assigned_to: "u" }],
-    ["na fila da equipe", { status: "needs_human" }],
     ["encerrada", { status: "resolved" }],
   ])("%s: não mexe", async (_n, c) => {
     seed(surface, { conv: c });
