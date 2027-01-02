@@ -234,7 +234,8 @@ export async function runDeadTurnResume(deps: SweepDeps = {}): Promise<DeadTurnR
     const { data, error } = await db
       .from("property_chat_conversations")
       .select(RESUMABLE_COLS)
-      .in("status", ["ai", "assigned"])
+      // `needs_human` sem ninguém que a tenha assumido segue atendida pela IA: turno morto ali também deixa o hóspede mudo
+      .in("status", ["ai", "assigned", "needs_human"])
       .is("assigned_to", null)
       .gte("last_message_at", new Date(now() - cfg.maxAgeMs - ALERT_EXTRA_MS).toISOString())
       .order("last_message_at", { ascending: false })
@@ -317,6 +318,8 @@ export async function runDeadTurnResume(deps: SweepDeps = {}): Promise<DeadTurnR
           if (await alertOnce(db, c, messageId, seen, now(), why)) res.alerted++;
           continue;
         }
+        // aguardando a equipe, só se retoma geração que MORREU: sem geração, pode ter sido uma trava que calou de propósito
+        if (c.status === "needs_human" && plan.generationAt === null) continue;
         if (airbnb && plan.generationAt === null && !(await aiWasOn(db, c.property_id, plan.triggerCreatedAt))) continue;
         const owner = await ownerOf(db, c.property_id);
         const { undelivered } = plan;
